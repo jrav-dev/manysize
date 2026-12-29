@@ -57,6 +57,8 @@ type Size struct {
 	Width   int    `json:"width"`
 	Format  string `json:"format"`
 	Quality int    `json:"quality"`
+	// Still deja las animaciones en su primer fotograma.
+	Still bool `json:"still"`
 }
 
 // Env son los valores que cambian con cada despliegue.

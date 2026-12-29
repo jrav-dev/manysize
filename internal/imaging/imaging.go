@@ -39,6 +39,7 @@ type Info struct {
 	ContentType string
 	Width       int
 	Height      int
+	Animated    bool
 }
 
 // Output es un tamaño ya generado.
@@ -91,49 +92,78 @@ func Inspect(data []byte, maxMegapixels int) (Info, error) {
 	defer img.Close()
 
 	w, h := img.Width(), img.Height()
-	if int64(w)*int64(h) > int64(maxMegapixels)*1_000_000 {
+	frames := 1
+	if canAnimate(data) {
+		frames = max(1, img.Pages())
+	}
+	// Cada fotograma cuenta: una animación pequeña pero larga también cuesta.
+	if int64(w)*int64(h)*int64(frames) > int64(maxMegapixels)*1_000_000 {
 		return Info{}, ErrTooManyPixels
 	}
 	// Orientaciones EXIF 5 a 8: la foto se ve girada un cuarto de vuelta.
 	if img.Orientation() >= 5 {
 		w, h = h, w
 	}
-	return Info{ContentType: contentType, Width: w, Height: h}, nil
+	return Info{ContentType: contentType, Width: w, Height: h, Animated: frames > 1}, nil
 }
 
 // Resize genera un tamaño: endereza la imagen, la pasa a sRGB, la reduce sin
-// agrandarla nunca y quita los metadatos, incluida la ubicación.
+// agrandarla nunca y quita los metadatos, incluida la ubicación. Las animaciones
+// solo se mantienen en WebP; en lo demás queda el primer fotograma.
 func Resize(data []byte, size config.Size) (Output, error) {
-	params := vips.NewImportParams()
-	params.FailOnError.Set(true) // una subida cortada es un error, no media foto
-
+	animated := size.Format == config.WebP && !size.Still && canAnimate(data)
 	// El alto solo tiene el tope de WebP, para que quepan las tiras muy largas.
-	img, err := vips.LoadThumbnailFromBuffer(data, size.Width, config.MaxDimension,
-		vips.InterestingNone, vips.SizeDown, params)
+	img, err := load(data, size.Width, config.MaxDimension, animated)
 	if err != nil {
-		return Output{}, corrupt(err)
+		return Output{}, err
 	}
 	defer img.Close()
-
-	// Sin esto, al quitar el perfil de color cambiarían los colores de las
-	// fotos en P3 o CMYK.
-	if img.HasICCProfile() {
-		if err := img.TransformICCProfile(vips.SRGBIEC6196621ICCProfilePath); err != nil {
-			return Output{}, corrupt(err)
-		}
-	}
-	if img.Interpretation() != vips.InterpretationSRGB {
-		if err := img.ToColorSpace(vips.InterpretationSRGB); err != nil {
-			return Output{}, corrupt(err)
-		}
-	}
 
 	out, err := export(img, size)
 	if err != nil {
 		// libvips trabaja al exportar: aquí salen los datos cortados o rotos.
 		return Output{}, corrupt(err)
 	}
-	return Output{Data: out, Width: img.Width(), Height: img.Height()}, nil
+	height := img.Height()
+	if animated {
+		height = img.GetPageHeight() // los fotogramas van uno debajo de otro
+	}
+	return Output{Data: out, Width: img.Width(), Height: height}, nil
+}
+
+// canAnimate dice si el formato admite animación. Los demás también pueden traer
+// varias imágenes, pero no son fotogramas.
+func canAnimate(data []byte) bool {
+	t := vips.DetermineImageType(data)
+	return t == vips.ImageTypeGIF || t == vips.ImageTypeWEBP
+}
+
+// load abre la imagen ya reducida, derecha y en sRGB. Con allFrames trae la
+// animación entera. Hay que cerrarla.
+func load(data []byte, width, height int, allFrames bool) (*vips.ImageRef, error) {
+	params := vips.NewImportParams()
+	params.FailOnError.Set(true) // una subida cortada es un error, no media foto
+	if allFrames {
+		params.NumPages.Set(-1)
+	}
+	img, err := vips.LoadThumbnailFromBuffer(data, width, height, vips.InterestingNone, vips.SizeDown, params)
+	if err != nil {
+		return nil, corrupt(err)
+	}
+
+	// Sin esto, al quitar el perfil de color cambiarían los colores de las
+	// fotos en P3 o CMYK.
+	if img.HasICCProfile() {
+		err = img.TransformICCProfile(vips.SRGBIEC6196621ICCProfilePath)
+	}
+	if err == nil && img.Interpretation() != vips.InterpretationSRGB {
+		err = img.ToColorSpace(vips.InterpretationSRGB)
+	}
+	if err != nil {
+		img.Close()
+		return nil, corrupt(err)
+	}
+	return img, nil
 }
 
 func corrupt(err error) error { return fmt.Errorf("%w: %s", ErrCorrupt, firstLine(err)) }

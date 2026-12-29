@@ -69,7 +69,7 @@ func TestInputFormats(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if want := (Info{contentType, 60, 40}); info != want {
+			if want := (Info{contentType, 60, 40, false}); info != want {
 				t.Errorf("info = %+v, se esperaba %+v", info, want)
 			}
 			out := resize(t, data, config.Size{Width: 30, Format: config.PNG})
@@ -196,5 +196,133 @@ func TestCheckFormats(t *testing.T) {
 	err := CheckFormats(cfg("bmp"))
 	if err == nil || strings.Contains(err.Error(), "\n") {
 		t.Errorf("bmp: error = %v", err)
+	}
+}
+
+// frames abre una imagen con todos sus fotogramas.
+func frames(t *testing.T, data []byte) *vips.ImageRef {
+	t.Helper()
+	params := vips.NewImportParams()
+	params.NumPages.Set(-1)
+	img, err := vips.LoadImageFromBuffer(data, params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(img.Close)
+	return img
+}
+
+func TestAnimation(t *testing.T) {
+	src := testimg.AnimatedGIF(60, 40, 5)
+	info, err := Inspect(src, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (Info{"image/gif", 60, 40, true}); info != want {
+		t.Errorf("info = %+v, se esperaba %+v", info, want)
+	}
+
+	webp := resize(t, src, config.Size{Width: 30, Format: config.WebP, Quality: 80})
+	if webp.Width != 30 || webp.Height != 20 {
+		t.Errorf("medidas = %dx%d, se esperaba 30x20", webp.Width, webp.Height)
+	}
+	// Un WebP animado también vale de entrada.
+	again := resize(t, webp.Data, config.Size{Width: 15, Format: config.WebP, Quality: 80})
+	for name, data := range map[string][]byte{"de gif": webp.Data, "de webp": again.Data} {
+		img := frames(t, data)
+		delay, err := img.PageDelay()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if img.Pages() != 5 || len(delay) != 5 || delay[0] != 100 || delay[4] != 500 {
+			t.Errorf("%s: %d fotogramas con pausas %v", name, img.Pages(), delay)
+		}
+	}
+
+	for name, size := range map[string]config.Size{
+		"still": {Width: 30, Format: config.WebP, Quality: 80, Still: true},
+		"avif":  {Width: 30, Format: config.AVIF, Quality: 60},
+		"jpeg":  {Width: 30, Format: config.JPEG, Quality: 80},
+		"png":   {Width: 30, Format: config.PNG},
+	} {
+		out := resize(t, src, size)
+		if n := frames(t, out.Data).Pages(); n != 1 || out.Width != 30 || out.Height != 20 {
+			t.Errorf("%s: %d fotogramas de %dx%d", name, n, out.Width, out.Height)
+		}
+	}
+}
+
+func TestFramesCountAsPixels(t *testing.T) {
+	src := testimg.AnimatedGIF(500, 500, 5) // 1,25 megapíxeles en total
+	if _, err := Inspect(src, 1); !errors.Is(err, ErrTooManyPixels) {
+		t.Errorf("error = %v", err)
+	}
+	if _, err := Inspect(src, 2); err != nil {
+		t.Error(err)
+	}
+}
+
+func colors(t *testing.T, img image.Image) Colors {
+	t.Helper()
+	c, err := ExtractColors(testimg.PNG(img))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestColors(t *testing.T) {
+	// Más gris que rojo, y una esquina transparente que no debe contar.
+	img := testimg.Solid(100, 100, color.NRGBA{120, 130, 125, 255}).(*image.NRGBA)
+	for y := range 100 {
+		for x := range 40 {
+			img.SetNRGBA(x, y, color.NRGBA{230, 20, 20, 255})
+		}
+		for x := 90; x < 100; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{0, 0, 255, 0})
+		}
+	}
+	c := colors(t, img)
+	if c.Dominant == nil || *c.Dominant != "#78827d" {
+		t.Errorf("dominant = %v", deref(c.Dominant))
+	}
+	if c.Vibrant == nil || *c.Vibrant != "#e61414" {
+		t.Errorf("vibrant = %v", deref(c.Vibrant))
+	}
+	if c.Muted == nil || *c.Muted != "#78827d" {
+		t.Errorf("muted = %v", deref(c.Muted))
+	}
+	if c.LightVibrant != nil {
+		t.Errorf("lightVibrant = %v, no hay ningún color claro", *c.LightVibrant)
+	}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return "ninguno"
+	}
+	return *s
+}
+
+func TestColorsOfOddImages(t *testing.T) {
+	if c := colors(t, testimg.Solid(20, 20, color.NRGBA{})); c != (Colors{}) {
+		t.Errorf("transparente entera: %+v", c)
+	}
+	white := colors(t, testimg.Solid(20, 20, color.NRGBA{0xf6, 0xf9, 0xfa, 255}))
+	if white.LightVibrant != nil || white.LightMuted == nil {
+		t.Errorf("casi blanco: vivo = %s, apagado = %s", deref(white.LightVibrant), deref(white.LightMuted))
+	}
+	if red := colors(t, testimg.Solid(20, 20, testimg.Red)); red.Vibrant == nil || red.Muted != nil {
+		t.Errorf("rojo: vivo = %s, apagado = %s", deref(red.Vibrant), deref(red.Muted))
+	}
+	gray := image.NewGray16(image.Rect(0, 0, 20, 20)) // 16 bits y un solo canal
+	for i := range gray.Pix {
+		gray.Pix[i] = 0x80
+	}
+	if c := colors(t, gray); c.Dominant == nil || *c.Dominant != "#808080" {
+		t.Errorf("gris de 16 bits: %v", deref(c.Dominant))
+	}
+	if _, err := ExtractColors(testimg.AnimatedGIF(20, 20, 3)); err != nil {
+		t.Error(err)
 	}
 }

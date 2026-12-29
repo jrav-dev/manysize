@@ -1,4 +1,4 @@
-// Package server es la API HTTP: subir, servir y borrar imágenes.
+// Package server es la API HTTP: subir, servir, regenerar y borrar imágenes.
 package server
 
 import (
@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base32"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"net/http"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -60,13 +62,28 @@ func New(cfg *config.Images, store Storage, apiKey, publicURL string, log *slog.
 		slots: make(chan struct{}, runtime.GOMAXPROCS(0)),
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-	})
-	mux.HandleFunc("POST /images/{type}", s.auth(s.upload))
-	mux.HandleFunc("GET /images/{type}/{id}/{size}", s.serve)
-	mux.HandleFunc("DELETE /images/{type}/{id}", s.auth(s.remove))
+	for pattern, handler := range s.routes() {
+		mux.HandleFunc(pattern, handler)
+	}
 	return mux
+}
+
+// routes son todas las rutas. Cada una tiene que estar también en openapi.go:
+// lo comprueba una prueba.
+func (s *server) routes() map[string]http.HandlerFunc {
+	spec := openAPI(s.cfg, s.publicURL)
+	return map[string]http.HandlerFunc{
+		"POST /images/{type}":                 s.auth(s.upload),
+		"GET /images/{type}/{id}/{size}":      s.serve,
+		"POST /images/{type}/{id}/regenerate": s.auth(s.regenerate),
+		"DELETE /images/{type}/{id}":          s.auth(s.remove),
+		"GET /health": func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		},
+		"GET /openapi.json": func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, spec)
+		},
+	}
 }
 
 type sizeResponse struct {
@@ -77,12 +94,14 @@ type sizeResponse struct {
 	Format string `json:"format"`
 }
 
-type uploadResponse struct {
-	ID     string                  `json:"id"`
-	Type   string                  `json:"type"`
-	Width  int                     `json:"width"`
-	Height int                     `json:"height"`
-	Sizes  map[string]sizeResponse `json:"sizes"`
+type imageResponse struct {
+	ID       string                  `json:"id"`
+	Type     string                  `json:"type"`
+	Width    int                     `json:"width"`
+	Height   int                     `json:"height"`
+	Animated bool                    `json:"animated"`
+	Colors   imaging.Colors          `json:"colors"`
+	Sizes    map[string]sizeResponse `json:"sizes"`
 }
 
 func (s *server) upload(w http.ResponseWriter, r *http.Request) {
@@ -98,46 +117,128 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	select {
-	case s.slots <- struct{}{}:
-	case <-r.Context().Done():
-		return
-	}
-	info, outputs, err := s.process(data, typ)
-	<-s.slots
-	if err != nil {
-		s.imageError(w, r, err)
+	res, ok := s.process(w, r, data, typ)
+	if !ok {
 		return
 	}
 
 	id := newID()
-	prefix := typeName + "/" + id + "/"
-	resp := uploadResponse{ID: id, Type: typeName, Width: info.Width, Height: info.Height, Sizes: map[string]sizeResponse{}}
-
-	// Se apunta la clave antes de guardar: si falla a medias, puede haber quedado.
-	var saved []string
-	put := func(key, contentType string, data []byte) error {
-		saved = append(saved, key)
-		return s.store.Put(r.Context(), key, contentType, data)
-	}
-	err = put(prefix+config.Original, info.ContentType, data)
-	for name, out := range outputs {
-		if err != nil {
-			break
-		}
-		format := typ.Sizes[name].Format
-		err = put(prefix+name+"."+format, contentTypes[format], out.Data)
-		resp.Sizes[name] = sizeResponse{
-			URL:   s.publicURL + "/images/" + prefix + name,
-			Width: out.Width, Height: out.Height, Bytes: len(out.Data), Format: format,
-		}
+	var err error
+	// Si algo falla a medias se borra todo, también lo que se estaba guardando.
+	saved := []string{objectKey(typeName, id, config.Original, "")}
+	err = s.store.Put(r.Context(), saved[0], res.info.ContentType, data)
+	if err == nil {
+		var keys []string
+		keys, err = s.saveSizes(r.Context(), typeName, id, typ, res.outputs)
+		saved = append(saved, keys...)
 	}
 	if err != nil {
 		s.cleanUp(r.Context(), saved)
 		s.storageError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, resp)
+	writeJSON(w, http.StatusCreated, s.response(typeName, id, typ, res))
+}
+
+// regenerate rehace los tamaños a partir del original, con la configuración de
+// ahora, y borra los que ya no están en ella.
+func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
+	typeName, id := r.PathValue("type"), r.PathValue("id")
+	typ, ok := s.cfg.Types[typeName]
+	if !ok || !idRe.MatchString(id) {
+		notFound(w)
+		return
+	}
+	original := objectKey(typeName, id, config.Original, "")
+	obj, err := s.store.Get(r.Context(), original)
+	if errors.Is(err, storage.ErrNotFound) {
+		notFound(w)
+		return
+	}
+	if err != nil {
+		s.storageError(w, r, err)
+		return
+	}
+	data, err := io.ReadAll(obj.Body)
+	obj.Body.Close()
+	if err != nil {
+		s.storageError(w, r, err)
+		return
+	}
+
+	res, ok := s.process(w, r, data, typ)
+	if !ok {
+		return
+	}
+	// Si falla a medias no se borra nada: los tamaños de antes siguen valiendo y
+	// se puede repetir.
+	keep, err := s.saveSizes(r.Context(), typeName, id, typ, res.outputs)
+	if err != nil {
+		s.storageError(w, r, err)
+		return
+	}
+	stored, err := s.store.List(r.Context(), typeName+"/"+id+"/")
+	if err != nil {
+		s.storageError(w, r, err)
+		return
+	}
+	// Alguien puede haberla borrado mientras tanto: entonces no queda nada.
+	deleted := !slices.Contains(stored, original)
+	for _, key := range stored {
+		if !deleted && (key == original || slices.Contains(keep, key)) {
+			continue
+		}
+		if err := s.store.Delete(r.Context(), key); err != nil {
+			s.storageError(w, r, err)
+			return
+		}
+	}
+	if deleted {
+		notFound(w)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.response(typeName, id, typ, res))
+}
+
+// saveSizes guarda los tamaños y devuelve sus claves, incluida la que falle:
+// puede haber quedado a medias.
+func (s *server) saveSizes(ctx context.Context, typeName, id string, typ config.Type, outputs map[string]imaging.Output) ([]string, error) {
+	var keys []string
+	for name, out := range outputs {
+		format := typ.Sizes[name].Format
+		key := objectKey(typeName, id, name, format)
+		keys = append(keys, key)
+		if err := s.store.Put(ctx, key, contentTypes[format], out.Data); err != nil {
+			return keys, err
+		}
+	}
+	return keys, nil
+}
+
+func (s *server) response(typeName, id string, typ config.Type, res result) imageResponse {
+	resp := imageResponse{
+		ID: id, Type: typeName, Width: res.info.Width, Height: res.info.Height,
+		Animated: res.info.Animated, Colors: res.colors, Sizes: map[string]sizeResponse{},
+	}
+	for name, out := range res.outputs {
+		// La versión cambia con el contenido: así, al regenerar, los navegadores
+		// no siguen enseñando la imagen que tenían guardada.
+		sum := sha256.Sum256(out.Data)
+		resp.Sizes[name] = sizeResponse{
+			URL:   s.publicURL + "/images/" + typeName + "/" + id + "/" + name + "?v=" + hex.EncodeToString(sum[:4]),
+			Width: out.Width, Height: out.Height, Bytes: len(out.Data), Format: typ.Sizes[name].Format,
+		}
+	}
+	return resp
+}
+
+// objectKey es la clave en S3. El original va sin extensión.
+func objectKey(typeName, id, name, format string) string {
+	key := typeName + "/" + id + "/" + name
+	if format != "" {
+		key += "." + format
+	}
+	return key
 }
 
 // readFile devuelve el campo «file» del formulario. Si no puede, ya ha
@@ -178,18 +279,39 @@ func (s *server) readFile(w http.ResponseWriter, r *http.Request) ([]byte, bool)
 	}
 }
 
-func (s *server) process(data []byte, typ config.Type) (imaging.Info, map[string]imaging.Output, error) {
-	info, err := imaging.Inspect(data, s.cfg.MaxMegapixels)
-	if err != nil {
-		return info, nil, err
+// result es todo lo que se saca de una imagen.
+type result struct {
+	info    imaging.Info
+	colors  imaging.Colors
+	outputs map[string]imaging.Output
+}
+
+// process espera una plaza libre y trabaja la imagen. Si no puede, ya ha
+// respondido con el error.
+func (s *server) process(w http.ResponseWriter, r *http.Request, data []byte, typ config.Type) (result, bool) {
+	select {
+	case s.slots <- struct{}{}:
+	case <-r.Context().Done():
+		return result{}, false
 	}
-	outputs := make(map[string]imaging.Output, len(typ.Sizes))
+	defer func() { <-s.slots }()
+
+	res := result{outputs: make(map[string]imaging.Output, len(typ.Sizes))}
+	var err error
+	if res.info, err = imaging.Inspect(data, s.cfg.MaxMegapixels); err == nil {
+		res.colors, err = imaging.ExtractColors(data)
+	}
 	for name, size := range typ.Sizes {
-		if outputs[name], err = imaging.Resize(data, size); err != nil {
-			return info, nil, err
+		if err != nil {
+			break
 		}
+		res.outputs[name], err = imaging.Resize(data, size)
 	}
-	return info, outputs, nil
+	if err != nil {
+		s.imageError(w, r, err)
+		return result{}, false
+	}
+	return res, true
 }
 
 func (s *server) serve(w http.ResponseWriter, r *http.Request) {
@@ -201,7 +323,7 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	obj, err := s.store.Get(r.Context(), typeName+"/"+id+"/"+sizeName+"."+size.Format)
+	obj, err := s.store.Get(r.Context(), objectKey(typeName, id, sizeName, size.Format))
 	if errors.Is(err, storage.ErrNotFound) {
 		notFound(w)
 		return
@@ -213,7 +335,12 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 	defer obj.Body.Close()
 
 	h := w.Header()
-	h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	if r.URL.Query().Has("v") {
+		h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		// Sin versión, un cambio al regenerar tarda como mucho una hora en verse.
+		h.Set("Cache-Control", "public, max-age=3600")
+	}
 	h.Set("X-Content-Type-Options", "nosniff")
 	if obj.ETag != "" {
 		h.Set("ETag", obj.ETag)

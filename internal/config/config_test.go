@@ -18,10 +18,10 @@ func TestParseImagesDefaults(t *testing.T) {
 		t.Errorf("límites por defecto: %+v", cfg)
 	}
 	want := map[string]Size{
-		"small": {80, WebP, 80},
-		"large": {400, JPEG, 85},
-		"hd":    {900, AVIF, 40},
-		"flat":  {50, PNG, 0},
+		"small": {80, WebP, 80, false},
+		"large": {400, JPEG, 85, false},
+		"hd":    {900, AVIF, 40, false},
+		"flat":  {50, PNG, 0, false},
 	}
 	for name, w := range want {
 		if got := cfg.Types["avatar"].Sizes[name]; got != w {

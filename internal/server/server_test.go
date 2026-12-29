@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -57,10 +59,14 @@ func newStore(t *testing.T) *storage.S3 {
 }
 
 func newAPI(t *testing.T, store Storage) http.Handler {
-	t.Helper()
-	cfg, err := config.ParseImages([]byte(`{"maxUploadMb":1,"maxMegapixels":1,"types":{
+	return newAPIWith(t, store, `{"maxUploadMb":1,"maxMegapixels":1,"types":{
 		"avatar":{"sizes":{"small":{"width":20},"large":{"width":50,"format":"jpeg"}}},
-		"cover":{"sizes":{"small":{"width":30}}}}}`))
+		"cover":{"sizes":{"small":{"width":30}}}}}`)
+}
+
+func newAPIWith(t *testing.T, store Storage, json string) http.Handler {
+	t.Helper()
+	cfg, err := config.ParseImages([]byte(json))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,13 +98,13 @@ func upload(h http.Handler, typeName string, data []byte) *httptest.ResponseReco
 	return do(h, "POST", "/images/"+typeName, body, "Content-Type", contentType, "X-API-Key", apiKey)
 }
 
-func uploadOK(t *testing.T, h http.Handler, typeName string, data []byte) uploadResponse {
+func uploadOK(t *testing.T, h http.Handler, typeName string, data []byte) imageResponse {
 	t.Helper()
 	w := upload(h, typeName, data)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("subida: %d %s", w.Code, w.Body)
 	}
-	var resp uploadResponse
+	var resp imageResponse
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
@@ -156,11 +162,12 @@ func TestUploadServeDelete(t *testing.T) {
 		if size.Width != want.width || size.Height != want.height || size.Format != want.format {
 			t.Errorf("%s = %+v", name, size)
 		}
-		if size.URL != "https://img.example.com"+base+"/"+name {
+		path, ok := strings.CutPrefix(size.URL, "https://img.example.com")
+		if !ok || !strings.HasPrefix(path, base+"/"+name+"?v=") {
 			t.Errorf("%s: url = %q", name, size.URL)
 		}
 
-		w := do(api, "GET", base+"/"+name, nil)
+		w := do(api, "GET", path, nil)
 		h := w.Header()
 		if w.Code != 200 || h.Get("Content-Type") != want.contentType || w.Body.Len() != size.Bytes {
 			t.Fatalf("%s: %d %v, %d bytes", name, w.Code, h, w.Body.Len())
@@ -175,6 +182,9 @@ func TestUploadServeDelete(t *testing.T) {
 
 		if w := do(api, "GET", base+"/"+name, nil, "If-None-Match", h.Get("ETag")); h.Get("ETag") == "" || w.Code != 304 || w.Body.Len() != 0 {
 			t.Errorf("%s: con ETag responde %d", name, w.Code)
+		}
+		if got := do(api, "GET", base+"/"+name, nil).Header().Get("Cache-Control"); got != "public, max-age=3600" {
+			t.Errorf("%s: sin versión, Cache-Control = %q", name, got)
 		}
 		if w := do(api, "HEAD", base+"/"+name, nil); w.Code != 200 || w.Body.Len() != 0 {
 			t.Errorf("%s: HEAD responde %d con %d bytes", name, w.Code, w.Body.Len())
@@ -308,5 +318,120 @@ func TestStorageCheck(t *testing.T) {
 	})
 	if err := missing.Check(t.Context()); !errors.Is(err, storage.ErrNotFound) {
 		t.Errorf("bucket que no existe: %v", err)
+	}
+}
+
+func body(t *testing.T, w *httptest.ResponseRecorder) imageResponse {
+	t.Helper()
+	var resp imageResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	return resp
+}
+
+func regenerate(h http.Handler, typeName, id string) *httptest.ResponseRecorder {
+	return do(h, "POST", "/images/"+typeName+"/"+id+"/regenerate", nil, "X-API-Key", apiKey)
+}
+
+func TestRegenerate(t *testing.T) {
+	store := newStore(t)
+	before := newAPI(t, store)
+	photo := testimg.JPEG(testimg.Canvas(100, 60, false))
+	first := uploadOK(t, before, "avatar", photo)
+	other := uploadOK(t, before, "avatar", photo)
+
+	// Misma configuración: todo igual, también las direcciones.
+	if again := body(t, regenerate(before, "avatar", first.ID)); !reflect.DeepEqual(again, first) {
+		t.Errorf("sin cambios: %+v, se esperaba %+v", again, first)
+	}
+
+	// small cambia de ancho y de formato, large desaparece y mini es nuevo.
+	after := newAPIWith(t, store, `{"types":{"avatar":{"sizes":{"small":{"width":40,"format":"png"},"mini":{"width":10}}}}}`)
+	path := "/images/avatar/" + first.ID
+	wantError(t, do(after, "GET", path+"/small", nil), 404, "not_found")
+
+	w := regenerate(after, "avatar", first.ID)
+	if w.Code != http.StatusOK {
+		t.Fatalf("regenerar: %d %s", w.Code, w.Body)
+	}
+	resp := body(t, w)
+	if resp.ID != first.ID || len(resp.Sizes) != 2 || resp.Sizes["small"].Width != 40 || resp.Sizes["mini"].Width != 10 {
+		t.Errorf("respuesta = %+v", resp)
+	}
+	if resp.Sizes["small"].URL == first.Sizes["small"].URL {
+		t.Error("la imagen ha cambiado y su dirección no")
+	}
+	if w := do(after, "GET", path+"/small", nil); w.Code != 200 || w.Header().Get("Content-Type") != "image/png" {
+		t.Errorf("small: %d %v", w.Code, w.Header())
+	}
+
+	stored := keys(t, store)
+	slices.Sort(stored)
+	var want []string
+	for _, k := range []string{"mini.webp", "original", "small.png"} {
+		want = append(want, "avatar/"+first.ID+"/"+k)
+	}
+	for _, k := range []string{"large.jpeg", "original", "small.webp"} {
+		want = append(want, "avatar/"+other.ID+"/"+k)
+	}
+	slices.Sort(want)
+	if !slices.Equal(stored, want) {
+		t.Errorf("guardado:\n%v\nse esperaba:\n%v", stored, want)
+	}
+}
+
+func TestRegenerateErrors(t *testing.T) {
+	store := newStore(t)
+	api := newAPI(t, store)
+	resp := uploadOK(t, api, "avatar", testimg.JPEG(testimg.Canvas(60, 60, false)))
+	stored := keys(t, store)
+
+	wantError(t, do(api, "POST", "/images/avatar/"+resp.ID+"/regenerate", nil), 401, "unauthorized")
+	wantError(t, regenerate(api, "avatar", strings.Repeat("a", 26)), 404, "not_found")
+	wantError(t, regenerate(api, "avatar", "corto"), 404, "not_found")
+	wantError(t, regenerate(api, "nada", resp.ID), 404, "not_found")
+
+	// Si el almacenamiento falla a medias, no se pierde nada de lo que había.
+	wantError(t, regenerate(newAPI(t, &flaky{Storage: store, failAt: 2}), "avatar", resp.ID), 502, "storage_error")
+	if left := keys(t, store); !slices.Equal(left, stored) {
+		t.Errorf("guardado = %v, se esperaba %v", left, stored)
+	}
+}
+
+// vanishing borra la imagen justo cuando se está regenerando.
+type vanishing struct {
+	Storage
+	once sync.Once
+}
+
+func (v *vanishing) Put(ctx context.Context, key, contentType string, data []byte) error {
+	v.once.Do(func() {
+		stored, _ := v.List(ctx, "")
+		for _, k := range stored {
+			_ = v.Delete(ctx, k)
+		}
+	})
+	return v.Storage.Put(ctx, key, contentType, data)
+}
+
+func TestDeletedWhileRegenerating(t *testing.T) {
+	store := newStore(t)
+	resp := uploadOK(t, newAPI(t, store), "avatar", testimg.JPEG(testimg.Canvas(60, 60, false)))
+	wantError(t, regenerate(newAPI(t, &vanishing{Storage: store}), "avatar", resp.ID), 404, "not_found")
+	if left := keys(t, store); len(left) != 0 {
+		t.Errorf("la imagen borrada ha vuelto: %v", left)
+	}
+}
+
+func TestAnimatedUpload(t *testing.T) {
+	api := newAPI(t, newStore(t))
+	resp := uploadOK(t, api, "cover", testimg.AnimatedGIF(60, 40, 4))
+	if !resp.Animated || resp.Height != 40 || resp.Sizes["small"].Height != 20 || resp.Colors.Dominant == nil {
+		t.Errorf("respuesta = %+v", resp)
+	}
+	w := do(api, "GET", "/images/cover/"+resp.ID+"/small", nil)
+	if info, err := imaging.Inspect(w.Body.Bytes(), 50); err != nil || !info.Animated {
+		t.Errorf("se sirve %+v, %v", info, err)
 	}
 }

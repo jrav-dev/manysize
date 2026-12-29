@@ -55,6 +55,20 @@ func GIF(img image.Image) []byte {
 	return b.Bytes()
 }
 
+// AnimatedGIF tiene fotogramas de distinto color, con pausas de 100, 200, 300…
+// milisegundos.
+func AnimatedGIF(w, h, frames int) []byte {
+	g := &gif.GIF{}
+	for i := range frames {
+		img := image.NewPaletted(image.Rect(0, 0, w, h), color.Palette{color.NRGBA{uint8(i * 40), 90, 160, 255}})
+		g.Image = append(g.Image, img)
+		g.Delay = append(g.Delay, (i+1)*10)
+	}
+	var b bytes.Buffer
+	must(gif.EncodeAll(&b, g))
+	return b.Bytes()
+}
+
 // GPSMarker va dentro de los datos de ubicación de PhoneJPEG.
 const GPSMarker = "UBICACION-SECRETA"
 
@@ -97,3 +111,6 @@ func must(err error) {
 
 // Red es un rojo cualquiera.
 var Red = color.NRGBA{200, 50, 50, 255}
+
+// Clear es del todo transparente.
+var Clear = color.NRGBA{}

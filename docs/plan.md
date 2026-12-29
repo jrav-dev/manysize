@@ -29,12 +29,14 @@ Sin base de datos: todo sale del tipo y del id.
 | `DELETE /images/:type/:id` | Sí | Borra todos sus tamaños |
 | `POST /images/:type/:id/regenerate` | Sí | Rehace los tamaños si cambia la configuración |
 | `GET /health` | — | Estado del servicio |
+| `GET /openapi.json` | — | Descripción de la API |
 
 ## Decisiones
 
 - El original se guarda en privado, para poder rehacer cualquier tamaño.
 - Claves uniformes: `{tipo}/{id}/{tamaño}.webp`.
 - Los tipos están en la configuración; uno desconocido da error.
+- Las direcciones llevan la versión del contenido (`?v=`), para que al regenerar no se vea la imagen antigua.
 - WebP por defecto y AVIF opcional.
 - Límites de peso y de píxeles. Las imágenes servidas no llevan datos de ubicación.
 - En local y en las pruebas, el S3 es VersityGW (código abierto y mantenido).
@@ -44,7 +46,7 @@ Sin base de datos: todo sale del tipo y del id.
 
 - [x] 1. Nombre y símbolo
 - [x] 2. Primera versión: configuración, subir, servir y borrar, con pruebas
-- [ ] 3. Regenerar, colores, animaciones y OpenAPI
+- [x] 3. Regenerar, colores, animaciones y OpenAPI
 - [ ] 4. Imagen Docker, ejemplo con Docker Compose y cliente en TypeScript
 - [ ] 5. Kit de marca, licencia, README y repo en `jrav-dev`
 - [ ] 6. Web con Astro y perfil de GitHub
