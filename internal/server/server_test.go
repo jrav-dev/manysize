@@ -1,0 +1,312 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jrav-dev/manysize/internal/config"
+	"github.com/jrav-dev/manysize/internal/imaging"
+	"github.com/jrav-dev/manysize/internal/storage"
+	"github.com/jrav-dev/manysize/internal/testimg"
+)
+
+const apiKey = "clave-de-las-pruebas"
+
+func TestMain(m *testing.M) {
+	if err := imaging.Startup(); err != nil {
+		panic(err)
+	}
+	code := m.Run()
+	imaging.Shutdown()
+	os.Exit(code)
+}
+
+// newStore crea un bucket nuevo en el S3 de verdad que levanta compose.yml.
+func newStore(t *testing.T) *storage.S3 {
+	t.Helper()
+	endpoint := os.Getenv("S3_ENDPOINT")
+	if endpoint == "" {
+		t.Skip("sin S3_ENDPOINT; usa: docker compose run --rm --build test")
+	}
+	store := storage.New(config.S3{
+		Endpoint: endpoint, Region: "us-east-1", PathStyle: true,
+		Bucket:    "test-" + newID(),
+		AccessKey: os.Getenv("S3_ACCESS_KEY"), SecretKey: os.Getenv("S3_SECRET_KEY"),
+	})
+	var err error
+	for range 20 { // el S3 puede estar arrancando
+		if err = store.CreateBucket(t.Context()); err == nil {
+			return store
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	t.Fatal(err)
+	return nil
+}
+
+func newAPI(t *testing.T, store Storage) http.Handler {
+	t.Helper()
+	cfg, err := config.ParseImages([]byte(`{"maxUploadMb":1,"maxMegapixels":1,"types":{
+		"avatar":{"sizes":{"small":{"width":20},"large":{"width":50,"format":"jpeg"}}},
+		"cover":{"sizes":{"small":{"width":30}}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return New(cfg, store, apiKey, "https://img.example.com", slog.New(slog.DiscardHandler))
+}
+
+func do(h http.Handler, method, path string, body io.Reader, headers ...string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, body)
+	for i := 0; i < len(headers); i += 2 {
+		r.Header.Set(headers[i], headers[i+1])
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+func form(field string, data []byte) (io.Reader, string) {
+	var b bytes.Buffer
+	m := multipart.NewWriter(&b)
+	_ = m.WriteField("otro", "campo que se ignora")
+	part, _ := m.CreateFormFile(field, "foto.jpg")
+	_, _ = part.Write(data)
+	_ = m.Close()
+	return &b, m.FormDataContentType()
+}
+
+func upload(h http.Handler, typeName string, data []byte) *httptest.ResponseRecorder {
+	body, contentType := form("file", data)
+	return do(h, "POST", "/images/"+typeName, body, "Content-Type", contentType, "X-API-Key", apiKey)
+}
+
+func uploadOK(t *testing.T, h http.Handler, typeName string, data []byte) uploadResponse {
+	t.Helper()
+	w := upload(h, typeName, data)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("subida: %d %s", w.Code, w.Body)
+	}
+	var resp uploadResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	return resp
+}
+
+func wantError(t *testing.T, w *httptest.ResponseRecorder, status int, code string) {
+	t.Helper()
+	var resp struct {
+		Error struct{ Code, Message string }
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("%d %q: %v", w.Code, w.Body, err)
+	}
+	if w.Code != status || resp.Error.Code != code || resp.Error.Message == "" {
+		t.Errorf("respuesta = %d %s, se esperaba %d %s", w.Code, w.Body, status, code)
+	}
+	if got := w.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("un error no debe guardarse en caché: %q", got)
+	}
+}
+
+func keys(t *testing.T, store Storage) []string {
+	t.Helper()
+	k, err := store.List(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
+
+func TestUploadServeDelete(t *testing.T) {
+	store := newStore(t)
+	api := newAPI(t, store)
+	photo := testimg.JPEG(testimg.Canvas(100, 60, false))
+	resp := uploadOK(t, api, "avatar", photo)
+	other := uploadOK(t, api, "avatar", photo)
+
+	if !idRe.MatchString(resp.ID) || resp.ID == other.ID {
+		t.Errorf("ids = %q, %q", resp.ID, other.ID)
+	}
+	if resp.Type != "avatar" || resp.Width != 100 || resp.Height != 60 || len(resp.Sizes) != 2 {
+		t.Errorf("respuesta = %+v", resp)
+	}
+	base := "/images/avatar/" + resp.ID
+
+	for name, want := range map[string]struct {
+		width, height       int
+		format, contentType string
+	}{
+		"small": {20, 12, "webp", "image/webp"},
+		"large": {50, 30, "jpeg", "image/jpeg"},
+	} {
+		size := resp.Sizes[name]
+		if size.Width != want.width || size.Height != want.height || size.Format != want.format {
+			t.Errorf("%s = %+v", name, size)
+		}
+		if size.URL != "https://img.example.com"+base+"/"+name {
+			t.Errorf("%s: url = %q", name, size.URL)
+		}
+
+		w := do(api, "GET", base+"/"+name, nil)
+		h := w.Header()
+		if w.Code != 200 || h.Get("Content-Type") != want.contentType || w.Body.Len() != size.Bytes {
+			t.Fatalf("%s: %d %v, %d bytes", name, w.Code, h, w.Body.Len())
+		}
+		if !strings.Contains(h.Get("Cache-Control"), "immutable") || h.Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("%s: cabeceras = %v", name, h)
+		}
+		info, err := imaging.Inspect(w.Body.Bytes(), 50)
+		if err != nil || info.Width != want.width || info.ContentType != want.contentType {
+			t.Errorf("%s: contenido = %+v, %v", name, info, err)
+		}
+
+		if w := do(api, "GET", base+"/"+name, nil, "If-None-Match", h.Get("ETag")); h.Get("ETag") == "" || w.Code != 304 || w.Body.Len() != 0 {
+			t.Errorf("%s: con ETag responde %d", name, w.Code)
+		}
+		if w := do(api, "HEAD", base+"/"+name, nil); w.Code != 200 || w.Body.Len() != 0 {
+			t.Errorf("%s: HEAD responde %d con %d bytes", name, w.Code, w.Body.Len())
+		}
+	}
+
+	// El original se guarda tal cual, pero no se sirve.
+	obj, err := store.Get(t.Context(), "avatar/"+resp.ID+"/original")
+	if err != nil {
+		t.Fatal(err)
+	}
+	original, _ := io.ReadAll(obj.Body)
+	obj.Body.Close()
+	if !bytes.Equal(original, photo) {
+		t.Error("el original guardado no es el que se subió")
+	}
+	wantError(t, do(api, "GET", base+"/original", nil), 404, "not_found")
+
+	if w := do(api, "DELETE", base, nil, "X-API-Key", apiKey); w.Code != http.StatusNoContent {
+		t.Fatalf("borrar: %d %s", w.Code, w.Body)
+	}
+	wantError(t, do(api, "GET", base+"/small", nil), 404, "not_found")
+	wantError(t, do(api, "DELETE", base, nil, "X-API-Key", apiKey), 404, "not_found")
+	if left := keys(t, store); len(left) != 3 {
+		t.Errorf("solo debía quedar la otra imagen: %v", left)
+	}
+}
+
+func TestAuth(t *testing.T) {
+	store := newStore(t)
+	api := newAPI(t, store)
+	resp := uploadOK(t, api, "cover", testimg.PNG(testimg.Canvas(40, 40, false)))
+
+	for _, key := range []string{"", "otra-clave-cualquiera", apiKey + "x"} {
+		body, contentType := form("file", testimg.PNG(testimg.Canvas(9, 9, false)))
+		wantError(t, do(api, "POST", "/images/cover", body, "Content-Type", contentType, "X-API-Key", key), 401, "unauthorized")
+		wantError(t, do(api, "DELETE", "/images/cover/"+resp.ID, nil, "X-API-Key", key), 401, "unauthorized")
+	}
+	if len(keys(t, store)) != 2 {
+		t.Error("una petición sin clave ha cambiado lo guardado")
+	}
+}
+
+func TestUploadRejects(t *testing.T) {
+	store := newStore(t)
+	api := newAPI(t, store)
+	photo := testimg.JPEG(testimg.Canvas(200, 200, false))
+	noise := append(testimg.JPEG(testimg.Canvas(9, 9, false)), make([]byte, 1<<20)...)
+
+	wantError(t, upload(api, "nada", photo), 404, "unknown_type")
+	wantError(t, upload(api, "avatar", []byte("esto no es una imagen")), 415, "unsupported_format")
+	wantError(t, upload(api, "avatar", photo[:len(photo)/2]), 422, "corrupt_image")
+	wantError(t, upload(api, "avatar", testimg.PNG(testimg.Solid(1100, 1000, testimg.Red))), 422, "too_many_pixels")
+	wantError(t, upload(api, "avatar", noise), 413, "file_too_large")
+	wantError(t, upload(api, "avatar", append(noise, noise...)), 413, "file_too_large")
+
+	body, contentType := form("foto", photo)
+	wantError(t, do(api, "POST", "/images/avatar", body, "Content-Type", contentType, "X-API-Key", apiKey), 400, "missing_file")
+	wantError(t, do(api, "POST", "/images/avatar", bytes.NewReader(photo), "X-API-Key", apiKey), 400, "invalid_form")
+
+	if left := keys(t, store); len(left) != 0 {
+		t.Errorf("una subida rechazada ha dejado ficheros: %v", left)
+	}
+}
+
+func TestServeUnknown(t *testing.T) {
+	api := newAPI(t, newStore(t))
+	id := strings.Repeat("a", 26)
+	for _, path := range []string{
+		"/images/avatar/" + id + "/small",
+		"/images/avatar/" + id + "/enorme",
+		"/images/nada/" + id + "/small",
+		"/images/avatar/corto/small",
+		"/images/avatar/..%2F..%2Fcover/small",
+	} {
+		wantError(t, do(api, "GET", path, nil), 404, "not_found")
+	}
+}
+
+func TestParallelUploads(t *testing.T) {
+	store := newStore(t)
+	api := newAPI(t, store)
+	photo := testimg.JPEG(testimg.Canvas(300, 200, false))
+	var wg sync.WaitGroup
+	for range 24 {
+		wg.Go(func() {
+			if w := upload(api, "avatar", photo); w.Code != http.StatusCreated {
+				t.Errorf("subida: %d %s", w.Code, w.Body)
+			}
+		})
+	}
+	wg.Wait()
+	if n := len(keys(t, store)); n != 24*3 {
+		t.Errorf("%d ficheros, se esperaban %d", n, 24*3)
+	}
+}
+
+// flaky falla al guardar a partir de la llamada número failAt.
+type flaky struct {
+	Storage
+	calls, failAt int
+}
+
+func (f *flaky) Put(ctx context.Context, key, contentType string, data []byte) error {
+	if f.calls++; f.calls >= f.failAt {
+		return errors.New("disco lleno en 10.0.0.7")
+	}
+	return f.Storage.Put(ctx, key, contentType, data)
+}
+
+func TestFailedUploadLeavesNothing(t *testing.T) {
+	store := newStore(t)
+	w := upload(newAPI(t, &flaky{Storage: store, failAt: 3}), "avatar", testimg.JPEG(testimg.Canvas(60, 60, false)))
+	wantError(t, w, 502, "storage_error")
+	if strings.Contains(w.Body.String(), "10.0.0.7") {
+		t.Error("la respuesta enseña detalles internos")
+	}
+	if left := keys(t, store); len(left) != 0 {
+		t.Errorf("han quedado ficheros a medias: %v", left)
+	}
+}
+
+func TestStorageCheck(t *testing.T) {
+	store := newStore(t)
+	if err := store.Check(t.Context()); err != nil {
+		t.Error(err)
+	}
+	missing := storage.New(config.S3{
+		Endpoint: os.Getenv("S3_ENDPOINT"), Region: "us-east-1", PathStyle: true, Bucket: "no-existe",
+		AccessKey: os.Getenv("S3_ACCESS_KEY"), SecretKey: os.Getenv("S3_SECRET_KEY"),
+	})
+	if err := missing.Check(t.Context()); !errors.Is(err, storage.ErrNotFound) {
+		t.Errorf("bucket que no existe: %v", err)
+	}
+}
