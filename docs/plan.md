@@ -49,7 +49,7 @@ Sin base de datos: todo sale del tipo y del id.
 - [x] 3. Regenerar, colores, animaciones y OpenAPI
 - [x] 4. Imagen Docker, ejemplo con Docker Compose y cliente en TypeScript
 - [x] 5. Kit de marca, licencia, README y repo en `jrav-dev`
-- [ ] 6. Web con Astro y perfil de GitHub
+- [ ] 6. Web con Astro y perfil de GitHub (portada y docs hechos; falta publicar y el perfil)
 - [ ] 7. Usarlo en un proyecto real
 
 La versión 1 está lista cuando un proyecto nuevo pueda usarlo con un JSON, unas variables y `docker compose up`.
@@ -60,7 +60,7 @@ Landing y documentación en Astro, estática, en la carpeta `web/` del mismo rep
 
 - Portada: la frase, qué hace y cómo se arranca.
 - Demo: una imagen de ejemplo en todos sus tamaños, con el peso de cada uno, y el JSON que los genera. Con resultados ya generados por Manysize; sin subidas públicas.
-- Guía: instalación, configuración y API, a partir del OpenAPI.
+- Docs en `/docs`, con Starlight: empezar, guías y referencia.
 
 ## Pendiente de decidir
 

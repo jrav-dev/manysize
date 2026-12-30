@@ -11,7 +11,7 @@ Un servicio pequeño que recibe las imágenes de tu proyecto,<br>crea los tamañ
 
 **[Probarlo en tu equipo →](#probarlo)**
 
-[Qué hace](#qué-hace) · [Usarlo en tu proyecto](#usarlo-en-tu-proyecto) · [Referencia](docs/referencia.md) · [Cómo está hecho](#cómo-está-hecho)
+[Qué hace](#qué-hace) · [Usarlo en tu proyecto](#usarlo-en-tu-proyecto) · [Docs](web/src/content/docs/docs/index.md) · [Cómo está hecho](#cómo-está-hecho)
 
 </div>
 
@@ -94,7 +94,7 @@ const image = await manysize.upload("avatar", file);
 image.sizes.small?.url; // la dirección para enseñarla
 ```
 
-O desde cualquier otro lenguaje, con una petición como la de arriba. Todas las rutas y opciones están en la [referencia](docs/referencia.md).
+O desde cualquier otro lenguaje, con una petición como la de arriba. Hay ejemplos en PHP y Python en los [docs](web/src/content/docs/docs/guias/en-tu-codigo.md).
 
 > La imagen Docker y el cliente aún no están publicados: de momento se usan desde este repositorio.
 
@@ -102,7 +102,8 @@ O desde cualquier otro lenguaje, con una petición como la de arriba. Todas las 
 
 En Go, con libvips para las imágenes y sin base de datos. Necesita Docker y un almacenamiento S3; el ejemplo ya trae uno. La imagen ocupa unos 135 MB y no se ejecuta como root.
 
-- [Referencia](docs/referencia.md): rutas, configuración, variables y desarrollo.
+- Docs: [configuración](web/src/content/docs/docs/referencia/configuracion.md), [variables](web/src/content/docs/docs/referencia/variables.md), [API](web/src/content/docs/docs/referencia/api.md) y [errores](web/src/content/docs/docs/referencia/errores.md).
+- [Desarrollo](docs/desarrollo.md): arrancarlo para cambiarlo y pasar las pruebas.
 - [Plan](docs/plan.md): decisiones y lo que falta.
 
 <br>

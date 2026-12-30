@@ -9,7 +9,7 @@ import Logo from "../components/Logo.astro";
 import ThemeButton from "../components/ThemeButton.astro";
 
 const repo = "https://github.com/jrav-dev/manysize";
-const docs = `${repo}/blob/main/docs/referencia.md`;
+const docs = "/docs/";
 const title = "Manysize: una imagen, todos sus tamaños";
 const description = "Un servicio pequeño que recibe las imágenes de tu proyecto, crea los tamaños que necesites y las sirve. En tu servidor, con Docker.";
 
@@ -42,7 +42,7 @@ image.colors.dominant;  // "#86b69c"`;
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#fde0d2" />
-    {/* Antes de pintar, para que no parpadee. La clave es la de Starlight: los docs la compartirán. */}
+    {/* Antes de pintar, para que no parpadee. La clave es la de Starlight: los docs la comparten. */}
     <script is:inline>
       let theme;
       try { theme = localStorage.getItem("starlight-theme"); } catch {}

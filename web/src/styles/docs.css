@@ -1,0 +1,61 @@
+/* Los docs, con los colores y la letra de la portada. */
+:root {
+  --sl-font: "Outfit Variable";
+  --sl-font-mono: "Commit Mono";
+  --sl-text-body: 1.0625rem;
+  --sl-line-height: 1.65;
+  --sl-text-h1: 2.5rem;
+  --sl-text-h2: 1.75rem;
+  --sl-text-h3: 1.3125rem;
+
+  --code: #150b08;
+  --sl-color-white: #fff4ed;
+  --sl-color-gray-1: #fbe9df;
+  --sl-color-gray-2: #e6cfc3;
+  --sl-color-gray-3: #c9a798;
+  --sl-color-gray-4: #8d6a5c;
+  --sl-color-gray-5: #46291f;
+  --sl-color-gray-6: #2b1a14;
+  --sl-color-black: #1c100c;
+  --sl-color-accent-low: #46271b;
+  --sl-color-accent: #ea7446;
+  --sl-color-accent-high: #f6b89a;
+  --sl-color-bg-nav: #46271b;
+  --sl-color-bg-sidebar: #1c100c;
+}
+:root[data-theme="light"] {
+  --code: #2b1a14;
+  --sl-color-white: #2b1a14;
+  --sl-color-gray-1: #2b1a14;
+  --sl-color-gray-2: #47312a;
+  --sl-color-gray-3: #6d5046;
+  --sl-color-gray-4: #9a7c70;
+  --sl-color-gray-5: #ecd9cf;
+  --sl-color-gray-6: #f9ede6;
+  --sl-color-gray-7: #fdf6f2;
+  --sl-color-black: #ffffff;
+  --sl-color-accent-low: #fde0d2;
+  --sl-color-accent: #a83c17;
+  --sl-color-accent-high: #7a2a0f;
+  --sl-color-bg-nav: #fde0d2;
+  --sl-color-bg-sidebar: #ffffff;
+}
+
+h1, h2, h3, h4 { letter-spacing: -0.02em; }
+.sl-markdown-content :is(h2, h3) { margin-top: 2.25rem !important; }
+.site-title img { height: 2.25rem; }
+header.header { border-bottom: 0; }
+
+/* Las notas, en melocotón en vez de azul. */
+.starlight-aside--note {
+  --sl-color-asides-text-accent: var(--sl-color-accent-high);
+  --sl-color-asides-border: var(--sl-color-accent);
+  background-color: var(--sl-color-accent-low);
+}
+.starlight-aside { border-radius: 0 0.9rem 0.9rem 0; }
+
+.sl-markdown-content td:first-child code { white-space: nowrap; }
+@media (max-width: 50rem) {
+  .sl-markdown-content :is(th, td) { padding-inline: 0.35rem; font-size: 0.9375rem; line-height: 1.45; }
+  .sl-markdown-content :is(th, td) code { font-size: 0.8125rem; padding-inline: 0.2rem; }
+}

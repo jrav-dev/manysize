@@ -5,13 +5,14 @@
 
 <script>
   const root = document.documentElement;
-  const button = document.querySelector<HTMLButtonElement>("[data-theme-button]")!;
+  // En los docs hay dos: en la cabecera y en el menú del móvil.
+  const buttons = document.querySelectorAll<HTMLButtonElement>("[data-theme-button]");
   const system = matchMedia("(prefers-color-scheme: dark)");
 
   function show(theme: string) {
     root.dataset.theme = theme;
     const next = theme === "dark" ? "claro" : "oscuro";
-    button.ariaLabel = button.title = `Cambiar a modo ${next}`;
+    buttons.forEach((button) => (button.ariaLabel = button.title = `Cambiar a modo ${next}`));
     document.querySelector<HTMLMetaElement>("meta[name=theme-color]")!.content = theme === "dark" ? "#46271b" : "#fde0d2";
   }
 
@@ -19,11 +20,11 @@
   const saved = () => { try { return localStorage.getItem("starlight-theme"); } catch { return null; } };
 
   show(root.dataset.theme!);
-  button.addEventListener("click", () => {
+  buttons.forEach((button) => button.addEventListener("click", () => {
     const theme = root.dataset.theme === "dark" ? "light" : "dark";
     show(theme);
     try { localStorage.setItem("starlight-theme", theme); } catch {}
-  });
+  }));
   // Mientras no se elija nada, sigue al sistema.
   system.addEventListener("change", () => { if (!saved()) show(system.matches ? "dark" : "light"); });
 </script>
