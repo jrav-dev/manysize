@@ -1,97 +1,112 @@
-# Manysize
+<div align="center">
 
-**Una imagen, todos sus tamaños.**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/marca/manysize-oscuro.svg">
+  <img src="docs/marca/manysize-claro.svg" alt="Manysize" width="340">
+</picture>
 
-Un servicio pequeño para cualquier proyecto: le mandas una imagen, crea los tamaños que hayas definido, los guarda en S3 y te devuelve sus direcciones.
+### Una imagen, todos sus tamaños
 
-> En desarrollo. El plan está en [docs/plan.md](docs/plan.md).
+Un servicio pequeño que recibe las imágenes de tu proyecto,<br>crea los tamaños que necesites y las sirve.
 
-## Usarlo en un proyecto
+**[Probarlo en tu equipo →](#probarlo)**
 
-Solo hace falta Docker. En [example/](example) está todo: el servicio, su almacenamiento y un JSON con los tamaños.
+[Qué hace](#qué-hace) · [Usarlo en tu proyecto](#usarlo-en-tu-proyecto) · [Referencia](docs/referencia.md) · [Cómo está hecho](#cómo-está-hecho)
+
+</div>
+
+<br>
+
+![Una imagen de 2400 × 1600 y 80 KB se convierte en tres: 1600 px y 13 KB, 800 px y 6 KB, y 320 px y 2 KB, además de sus cinco colores principales](docs/capturas/ejemplo.png)
+
+Si tu aplicación tiene fotos de perfil, portadas o galerías, cada una hace falta en varios tamaños. Manysize se ocupa: tú mandas la imagen una vez y guardas las direcciones que te devuelve.
+
+## Qué hace
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Los tamaños los decides tú**<br>
+Los escribes en un fichero: avatar a 80 y 400 px, portada a 600… Si luego cambian, se rehacen desde el original.
+
+**Páginas más ligeras**<br>
+Guarda en WebP o AVIF, que pesan menos. La de arriba pasa de 80 KB a 13 KB, y a 2 KB en pequeño.
+
+**Fotos de móvil sin sorpresas**<br>
+Las endereza, conserva sus colores y quita la ubicación de las que se ven. El original queda guardado y no se enseña.
+
+</td>
+<td width="50%" valign="top">
+
+**Los colores de cada imagen**<br>
+Te dice el más abundante y otros vivos y apagados, para el fondo de una ficha o mientras carga.
+
+**Los GIF se siguen moviendo**<br>
+Y si en algún sitio prefieres una imagen quieta, también.
+
+**Tus imágenes, donde tú quieras**<br>
+En tu propio servidor o en cualquier almacenamiento compatible con S3, como Cloudflare R2 o AWS.
+
+</td>
+</tr>
+</table>
+
+## Probarlo
+
+Solo hace falta [Docker](https://docs.docker.com/get-started/get-docker/). Descarga este repositorio y, dentro de la carpeta `example`, copia `.env.example` como `.env` e inventa las tres claves que pide. Después:
 
 ```bash
-cd example
-cp .env.example .env    # y rellena las claves
 docker compose up -d
 ```
 
-Queda en http://localhost:8080. Para subir una imagen desde la terminal:
+La primera vez tarda, porque construye la imagen. Cuando termine, sube una foto con la clave que hayas puesto en `MANYSIZE_API_KEY`:
 
 ```bash
 curl -H "X-API-Key: TU_CLAVE" -F file=@foto.jpg http://localhost:8080/images/avatar
 ```
 
-Desde un servidor en TypeScript o JavaScript hay un [cliente](client):
+Te responde con las direcciones de cada tamaño. Abre una en el navegador y ahí está.
+
+## Usarlo en tu proyecto
+
+**1. Di qué tamaños quieres**, en `manysize.json`:
+
+```json
+{
+  "types": {
+    "avatar": {
+      "sizes": {
+        "small": { "width": 80 },
+        "large": { "width": 400 }
+      }
+    }
+  }
+}
+```
+
+**2. Añade Manysize a tu `compose.yml`**, copiándolo del [ejemplo](example/compose.yml).
+
+**3. Manda las imágenes desde tu servidor.** Con el [cliente para TypeScript](client/README.md):
 
 ```ts
 const image = await manysize.upload("avatar", file);
+image.sizes.small?.url; // la dirección para enseñarla
 ```
 
-La imagen Docker y el cliente aún no están publicados: el ejemplo construye la imagen desde este repositorio.
+O desde cualquier otro lenguaje, con una petición como la de arriba. Todas las rutas y opciones están en la [referencia](docs/referencia.md).
 
-## Rutas
+> La imagen Docker y el cliente aún no están publicados: de momento se usan desde este repositorio.
 
-| Ruta | Clave | Qué hace |
-|---|---|---|
-| `POST /images/:type` | Sí | Sube una imagen (campo `file`) y devuelve id, medidas, colores y direcciones |
-| `GET /images/:type/:id/:size` | — | Sirve un tamaño |
-| `POST /images/:type/:id/regenerate` | Sí | Rehace los tamaños con la configuración actual |
-| `DELETE /images/:type/:id` | Sí | Borra la imagen y todos sus tamaños |
-| `GET /health` | — | Responde si el servicio está en marcha |
-| `GET /openapi.json` | — | La API completa en OpenAPI, con tus tipos y tamaños |
+## Cómo está hecho
 
-La clave va en la cabecera `X-API-Key`. Admite JPEG, PNG, WebP, GIF y AVIF. El original se guarda, pero no se sirve.
+En Go, con libvips para las imágenes y sin base de datos. Necesita Docker y un almacenamiento S3; el ejemplo ya trae uno. La imagen ocupa unos 135 MB y no se ejecuta como root.
 
-**Direcciones.** Las que devuelve llevan una versión (`?v=…`) y los navegadores las guardan un año. Sin ella también funcionan, pero se guardan solo una hora.
+- [Referencia](docs/referencia.md): rutas, configuración, variables y desarrollo.
+- [Plan](docs/plan.md): decisiones y lo que falta.
 
-**Animaciones.** Los GIF y WebP animados siguen animados en los tamaños `webp`. En los demás formatos queda el primer fotograma.
+<br>
 
-**Colores.** `colors` trae el más abundante (`dominant`) y seis más, vivos y apagados. Los que no haya en la imagen vienen a `null`.
-
-## Tipos y tamaños
-
-En un JSON; hay un ejemplo en [dev/config.json](dev/config.json).
-
-| Campo | Por defecto | |
-|---|---|---|
-| `maxUploadMb` | 10 | Peso máximo |
-| `maxMegapixels` | 50 | Píxeles máximos, sumando todos los fotogramas |
-| `types.*.sizes.*.width` | obligatorio | Ancho máximo; nunca agranda |
-| `types.*.sizes.*.format` | `webp` | `webp`, `avif`, `jpeg` o `png` |
-| `types.*.sizes.*.quality` | webp 80, avif 60, jpeg 85 | De 1 a 100; `png` no tiene |
-| `types.*.sizes.*.still` | `false` | `true` para quedarse con el primer fotograma |
-
-Al cambiar los tamaños, las imágenes ya subidas siguen como estaban hasta que se regeneran, una a una. Las direcciones cambian con la imagen, así que conviene guardar las nuevas. Si un tamaño cambia de formato, da 404 hasta entonces.
-
-## Variables de entorno
-
-| Variable | Por defecto | |
-|---|---|---|
-| `API_KEY` | obligatoria | 16 caracteres o más |
-| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | obligatorias | El bucket tiene que existir |
-| `S3_REGION` | `us-east-1` | |
-| `S3_PATH_STYLE` | `true` | `false` si el bucket va en el dominio |
-| `PUBLIC_URL` | vacía | Se antepone a las direcciones; vacía, son relativas |
-| `CONFIG_PATH` | `/etc/manysize/config.json` | |
-| `PORT` | 8080 | |
-
-## Desarrollo
-
-Todo va en Docker. Arrancar y recargar al guardar, con la clave `clave-solo-para-desarrollo`:
-
-```bash
-docker compose up --watch
-```
-
-Pruebas del servicio:
-
-```bash
-docker compose run --rm --build test
-```
-
-Pruebas del cliente, contra la imagen final:
-
-```bash
-docker compose run --rm --build test-client
-```
+<div align="center">
+<sub>Licencia <a href="LICENSE">MIT</a>. El nombre y el logo de Manysize no entran en la licencia.</sub>
+</div>

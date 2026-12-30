@@ -48,7 +48,7 @@ Sin base de datos: todo sale del tipo y del id.
 - [x] 2. Primera versión: configuración, subir, servir y borrar, con pruebas
 - [x] 3. Regenerar, colores, animaciones y OpenAPI
 - [x] 4. Imagen Docker, ejemplo con Docker Compose y cliente en TypeScript
-- [ ] 5. Kit de marca, licencia, README y repo en `jrav-dev`
+- [x] 5. Kit de marca, licencia, README y repo en `jrav-dev`
 - [ ] 6. Web con Astro y perfil de GitHub
 - [ ] 7. Usarlo en un proyecto real
 
@@ -65,4 +65,5 @@ Landing y documentación en Astro, estática, en la carpeta `web/` del mismo rep
 ## Pendiente de decidir
 
 - Dónde publicar la web y con qué dominio.
-- Licencia.
+- Cuándo publicar la imagen en GHCR (al crear una etiqueta `v1.0.0`) y el cliente en npm.
+- Un comando para regenerar todas las imágenes de una vez.

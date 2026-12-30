@@ -1,0 +1,21 @@
+name: Comprobar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pruebas del servicio
+        run: docker compose run --rm --build test
+      - name: Pruebas del cliente contra la imagen final
+        run: docker compose run --rm --build test-client
