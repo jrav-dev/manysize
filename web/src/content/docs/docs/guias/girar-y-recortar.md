@@ -11,6 +11,8 @@ curl -H "X-API-Key: TU_CLAVE" -F file=@foto.jpg \
   http://localhost:8080/images/avatar
 ```
 
+Si las imágenes las sube una persona, el [editor](/docs/guias/editor/) calcula los retoques por ti.
+
 Todos son opcionales:
 
 | Retoque | Para qué |

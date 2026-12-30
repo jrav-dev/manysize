@@ -35,4 +35,17 @@ try {
 
 Cada petición espera un minuto como mucho; se cambia con `timeoutMs`. Para cancelar una, pasa `{ signal }` como último argumento.
 
+## Editor de imágenes
+
+`manysize/editor` es la parte para el navegador: gira, recorta y centra antes de subir. No usa la clave.
+
+```ts
+import { editImage } from "manysize/editor";
+
+const result = await editImage({ file, tools: ["crop", "zoom"], aspect: 1 });
+if (result) send(result.file, result.edit); // a tu servidor
+```
+
+También como `<manysize-editor>`, dentro de la página. Opciones y estilos, en los [docs](https://manysize.vercel.app/docs/guias/editor/).
+
 Aún no está publicado en npm.

@@ -14,8 +14,13 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./editor": {
+      "types": "./dist/editor.d.ts",
+      "default": "./dist/editor.js"
     }
   },
+  "sideEffects": ["./dist/editor.js"],
   "files": ["dist"],
   "engines": { "node": ">=20.3" },
   "scripts": {
