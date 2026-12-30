@@ -33,14 +33,14 @@ curl -H "X-API-Key: TU_CLAVE" -F file=@foto.jpg http://localhost:8080/images/ava
   },
   "sizes": {
     "large": {
-      "url": "http://localhost:8080/images/avatar/exe5mgiv2zbezkrwgq4n4c7wz4/large?v=c30bae9f",
+      "url": "http://localhost:8080/images/avatar/large/exe5mgiv2zbezkrwgq4n4c7wz4.webp?v=c30bae9f",
       "width": 400,
       "height": 400,
       "bytes": 10352,
       "format": "webp"
     },
     "small": {
-      "url": "http://localhost:8080/images/avatar/exe5mgiv2zbezkrwgq4n4c7wz4/small?v=7bf142bf",
+      "url": "http://localhost:8080/images/avatar/small/exe5mgiv2zbezkrwgq4n4c7wz4.webp?v=7bf142bf",
       "width": 80,
       "height": 80,
       "bytes": 1294,

@@ -10,7 +10,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
-	"github.com/getkin/kin-openapi/routers/legacy"
+	"github.com/getkin/kin-openapi/routers/gorillamux"
 
 	"github.com/jrav-dev/manysize/internal/config"
 	"github.com/jrav-dev/manysize/internal/testimg"
@@ -42,6 +42,8 @@ func TestSpecHasEveryRoute(t *testing.T) {
 	}
 	routes := (&server{cfg: cfg}).routes()
 	for route := range routes {
+		// Go no deja partir un segmento; el documento sí.
+		route = strings.Replace(route, "{file}", "{id}.{ext}", 1)
 		if !documented[route] {
 			t.Errorf("%s no está en openapi.go", route)
 		}
@@ -57,7 +59,7 @@ func TestResponsesMatchSpec(t *testing.T) {
 	api := newAPI(t, store)
 	doc := loadSpec(t, api)
 	doc.Servers = nil
-	router, err := legacy.NewRouter(doc)
+	router, err := gorillamux.NewRouter(doc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +95,8 @@ func TestResponsesMatchSpec(t *testing.T) {
 	}
 
 	photo := testimg.JPEG(testimg.Canvas(80, 60, false))
-	path := "/images/avatar/" + body(t, send(api, 201, "avatar", photo)).ID
+	id := body(t, send(api, 201, "avatar", photo)).ID
+	path, smallPath := "/images/avatar/"+id, "/images/avatar/small/"+id
 	send(api, 201, "cover", testimg.AnimatedGIF(20, 20, 3))
 	send(api, 201, "cover", testimg.PNG(testimg.Solid(9, 9, testimg.Clear))) // sin ningún color
 	send(api, 415, "avatar", []byte("no es una imagen"))
@@ -103,8 +106,9 @@ func TestResponsesMatchSpec(t *testing.T) {
 	check(api, 400, "POST", "/images/avatar", photo, "X-API-Key", apiKey)
 	check(api, 401, "POST", "/images/avatar", nil)
 
-	served := check(api, 200, "GET", path+"/small", nil)
-	check(api, 304, "GET", path+"/small", nil, "If-None-Match", served.Header().Get("ETag"))
+	served := check(api, 200, "GET", smallPath+".webp", nil)
+	check(api, 304, "GET", smallPath+".webp", nil, "If-None-Match", served.Header().Get("ETag"))
+	check(api, 302, "GET", smallPath+".png", nil)
 	check(api, 200, "POST", path+"/regenerate", nil, "X-API-Key", apiKey)
 	check(api, 200, "POST", path+"/regenerate", []byte(`{"rotate":5}`), "X-API-Key", apiKey)
 	check(api, 400, "POST", path+"/regenerate", []byte(`{"rotate":999}`), "X-API-Key", apiKey)
@@ -112,7 +116,7 @@ func TestResponsesMatchSpec(t *testing.T) {
 	check(api, 401, "DELETE", path, nil)
 	check(api, 204, "DELETE", path, nil, "X-API-Key", apiKey)
 	check(api, 404, "DELETE", path, nil, "X-API-Key", apiKey)
-	check(api, 404, "GET", path+"/small", nil)
+	check(api, 404, "GET", smallPath+".webp", nil)
 	check(api, 404, "POST", path+"/regenerate", nil, "X-API-Key", apiKey)
 	noOriginal := newAPIWith(t, store, `{"types":{"cover":{"original":false,"sizes":{"small":{"width":30}}}}}`)
 	path = "/images/cover/" + body(t, send(noOriginal, 201, "cover", photo)).ID

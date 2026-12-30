@@ -154,16 +154,18 @@ func TestUploadServeDelete(t *testing.T) {
 	for name, want := range map[string]struct {
 		width, height       int
 		format, contentType string
+		ext                 string
 	}{
-		"small": {20, 12, "webp", "image/webp"},
-		"large": {50, 30, "jpeg", "image/jpeg"},
+		"small": {20, 12, "webp", "image/webp", "webp"},
+		"large": {50, 30, "jpeg", "image/jpeg", "jpg"},
 	} {
 		size := resp.Sizes[name]
 		if size.Width != want.width || size.Height != want.height || size.Format != want.format {
 			t.Errorf("%s = %+v", name, size)
 		}
 		path, ok := strings.CutPrefix(size.URL, "https://img.example.com")
-		if !ok || !strings.HasPrefix(path, base+"/"+name+"?v=") {
+		plain := "/images/avatar/" + name + "/" + resp.ID + "." + want.ext
+		if !ok || !strings.HasPrefix(path, plain+"?v=") {
 			t.Errorf("%s: url = %q", name, size.URL)
 		}
 
@@ -180,13 +182,13 @@ func TestUploadServeDelete(t *testing.T) {
 			t.Errorf("%s: contenido = %+v, %v", name, info, err)
 		}
 
-		if w := do(api, "GET", base+"/"+name, nil, "If-None-Match", h.Get("ETag")); h.Get("ETag") == "" || w.Code != 304 || w.Body.Len() != 0 {
+		if w := do(api, "GET", plain, nil, "If-None-Match", h.Get("ETag")); h.Get("ETag") == "" || w.Code != 304 || w.Body.Len() != 0 {
 			t.Errorf("%s: con ETag responde %d", name, w.Code)
 		}
-		if got := do(api, "GET", base+"/"+name, nil).Header().Get("Cache-Control"); got != "public, max-age=3600" {
+		if got := do(api, "GET", plain, nil).Header().Get("Cache-Control"); got != "public, max-age=3600" {
 			t.Errorf("%s: sin versión, Cache-Control = %q", name, got)
 		}
-		if w := do(api, "HEAD", base+"/"+name, nil); w.Code != 200 || w.Body.Len() != 0 {
+		if w := do(api, "HEAD", plain, nil); w.Code != 200 || w.Body.Len() != 0 {
 			t.Errorf("%s: HEAD responde %d con %d bytes", name, w.Code, w.Body.Len())
 		}
 	}
@@ -201,12 +203,12 @@ func TestUploadServeDelete(t *testing.T) {
 	if !bytes.Equal(original, photo) {
 		t.Error("el original guardado no es el que se subió")
 	}
-	wantError(t, do(api, "GET", base+"/original", nil), 404, "not_found")
+	wantError(t, do(api, "GET", "/images/avatar/original/"+resp.ID+".jpg", nil), 404, "not_found")
 
 	if w := do(api, "DELETE", base, nil, "X-API-Key", apiKey); w.Code != http.StatusNoContent {
 		t.Fatalf("borrar: %d %s", w.Code, w.Body)
 	}
-	wantError(t, do(api, "GET", base+"/small", nil), 404, "not_found")
+	wantError(t, do(api, "GET", "/images/avatar/small/"+resp.ID+".webp", nil), 404, "not_found")
 	wantError(t, do(api, "DELETE", base, nil, "X-API-Key", apiKey), 404, "not_found")
 	if left := keys(t, store); len(left) != 3 {
 		t.Errorf("solo debía quedar la otra imagen: %v", left)
@@ -254,11 +256,18 @@ func TestServeUnknown(t *testing.T) {
 	api := newAPI(t, newStore(t))
 	id := strings.Repeat("a", 26)
 	for _, path := range []string{
+		"/images/avatar/small/" + id + ".webp",
+		"/images/avatar/small/" + id,
+		"/images/avatar/small/" + id + ".gif",
+		"/images/avatar/small/" + id + ".jpeg",
+		"/images/avatar/enorme/" + id + ".webp",
+		"/images/avatar/original/" + id + ".",
+		"/images/nada/small/" + id + ".webp",
+		"/images/avatar/small/corto.webp",
+		"/images/avatar/small/..%2F" + id + ".webp",
+		"/images/avatar/" + id + "/" + id + ".webp",
 		"/images/avatar/" + id + "/small",
-		"/images/avatar/" + id + "/enorme",
-		"/images/nada/" + id + "/small",
-		"/images/avatar/corto/small",
-		"/images/avatar/..%2F..%2Fcover/small",
+		"/images/avatar/..%2F..%2Fcover/" + id + ".webp",
 	} {
 		wantError(t, do(api, "GET", path, nil), 404, "not_found")
 	}
@@ -348,8 +357,12 @@ func TestRegenerate(t *testing.T) {
 
 	// small cambia de ancho y de formato, large desaparece y mini es nuevo.
 	after := newAPIWith(t, store, `{"types":{"avatar":{"sizes":{"small":{"width":40,"format":"png"},"mini":{"width":10}}}}}`)
-	path := "/images/avatar/" + first.ID
-	wantError(t, do(after, "GET", path+"/small", nil), 404, "not_found")
+	small := "/images/avatar/small/" + first.ID
+	wantError(t, do(after, "GET", small+".png", nil), 404, "not_found")
+	// Mientras no se regenera, la dirección guardada sigue enseñando la de antes.
+	if w := do(after, "GET", small+".webp", nil); w.Code != 200 || w.Header().Get("Content-Type") != "image/webp" {
+		t.Errorf("small sin regenerar: %d %v", w.Code, w.Header())
+	}
 
 	w := regenerate(after, "avatar", first.ID)
 	if w.Code != http.StatusOK {
@@ -362,7 +375,11 @@ func TestRegenerate(t *testing.T) {
 	if resp.Sizes["small"].URL == first.Sizes["small"].URL {
 		t.Error("la imagen ha cambiado y su dirección no")
 	}
-	if w := do(after, "GET", path+"/small", nil); w.Code != 200 || w.Header().Get("Content-Type") != "image/png" {
+	// Y después lleva a la nueva.
+	if w := do(after, "GET", small+".webp?v=1", nil); w.Code != 302 || w.Header().Get("Location") != first.ID+".png" {
+		t.Errorf("small.webp ya regenerado: %d %v", w.Code, w.Header())
+	}
+	if w := do(after, "GET", small+".png", nil); w.Code != 200 || w.Header().Get("Content-Type") != "image/png" {
 		t.Errorf("small: %d %v", w.Code, w.Header())
 	}
 
@@ -430,7 +447,7 @@ func TestAnimatedUpload(t *testing.T) {
 	if !resp.Animated || resp.Height != 40 || resp.Sizes["small"].Height != 20 || resp.Colors.Dominant == nil {
 		t.Errorf("respuesta = %+v", resp)
 	}
-	w := do(api, "GET", "/images/cover/"+resp.ID+"/small", nil)
+	w := do(api, "GET", "/images/cover/small/"+resp.ID+".webp", nil)
 	if info, err := imaging.Inspect(w.Body.Bytes(), 50); err != nil || !info.Animated {
 		t.Errorf("se sirve %+v, %v", info, err)
 	}

@@ -6,7 +6,7 @@ description: Rutas para subir, ver, regenerar y borrar imágenes.
 | Ruta | Clave | Qué hace |
 |---|---|---|
 | [`POST /images/:type`](#subir) | Sí | Sube una imagen y crea sus tamaños |
-| [`GET /images/:type/:id/:size`](#ver) | No | Sirve un tamaño |
+| [`GET /images/:type/:size/:id.:ext`](#ver) | No | Sirve un tamaño |
 | [`POST /images/:type/:id/regenerate`](#regenerar) | Sí | Rehace los tamaños con la configuración actual |
 | [`DELETE /images/:type/:id`](#borrar) | Sí | Borra la imagen con todos sus tamaños |
 | `GET /health` | No | Dice si el servicio está en marcha |
@@ -60,9 +60,13 @@ Van en formato `#rrggbb`. `dominant` es el más abundante. Los demás son vivos 
 
 ## Ver
 
-`GET /images/:type/:id/:size`
+`GET /images/:type/:size/:id.:ext`
+
+Al descargarla, el fichero se llama como su id: `exe5mgiv2zbezkrwgq4n4c7wz4.webp`. La extensión es la del `format` del tamaño: `webp`, `avif`, `jpg` o `png`.
 
 Las direcciones que devuelve Manysize llevan una versión, `?v=`, y los navegadores las guardan un año. Sin ella también funcionan, pero se guardan una hora.
+
+Si después regeneras la imagen en otro formato, la dirección anterior redirige a la nueva.
 
 Admite `HEAD` y `If-None-Match`.
 

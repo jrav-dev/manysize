@@ -29,6 +29,15 @@ func openAPI(cfg *config.Images, publicURL string) object {
 	idParam := pathParam("id", "Id que se recibió al subirla.", object{"type": "string", "pattern": idRe.String()})
 	sizeParam := pathParam("size", "Tamaño; cada tipo tiene los suyos.",
 		object{"type": "string", "enum": slices.Sorted(maps.Keys(sizeNames))})
+	versionParam := object{
+		"name": "v", "in": "query", "schema": object{"type": "string"},
+		"description": "Versión, tal y como viene en `url`. Con ella la imagen se guarda en caché un año; sin ella, una hora.",
+	}
+	var extensions []string
+	for _, format := range slices.Sorted(maps.Keys(contentTypes)) {
+		extensions = append(extensions, extension(format))
+	}
+	extParam := pathParam("ext", "Extensión, según el formato del tamaño.", object{"type": "string", "enum": extensions})
 	withKey := []object{{"apiKey": []string{}}}
 
 	image := jsonBody("La imagen y sus tamaños.", ref("Image"))
@@ -45,7 +54,7 @@ func openAPI(cfg *config.Images, publicURL string) object {
 		"openapi": "3.0.3",
 		"info": object{
 			"title":       "Manysize",
-			"version":     "1.0.1",
+			"version":     "1.1.0",
 			"description": "Una imagen, todos sus tamaños.",
 		},
 		"servers": []object{{"url": publicURL}},
@@ -103,15 +112,13 @@ func openAPI(cfg *config.Images, publicURL string) object {
 					"502": storageFailed,
 				},
 			}},
-			"/images/{type}/{id}/{size}": object{"get": object{
+			"/images/{type}/{size}/{id}.{ext}": object{"get": object{
 				"operationId": "getImage",
 				"summary":     "Sirve un tamaño",
-				"parameters": []object{typeParam, idParam, sizeParam, {
-					"name": "v", "in": "query", "schema": object{"type": "string"},
-					"description": "Versión, tal y como viene en `url`. Con ella la imagen se guarda en caché un año; sin ella, una hora.",
-				}},
+				"parameters":  []object{typeParam, sizeParam, idParam, extParam, versionParam},
 				"responses": object{
 					"200": object{"description": "La imagen.", "content": served},
+					"302": object{"description": "Ese tamaño está ahora en otro formato: lleva a su dirección."},
 					"304": object{"description": "No ha cambiado (`If-None-Match`)."},
 					"404": notFound, "502": storageFailed,
 				},

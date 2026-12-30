@@ -81,7 +81,7 @@ func (s *server) routes() map[string]http.HandlerFunc {
 	spec := openAPI(s.cfg, s.publicURL)
 	return map[string]http.HandlerFunc{
 		"POST /images/{type}":                 s.auth(s.upload),
-		"GET /images/{type}/{id}/{size}":      s.serve,
+		"GET /images/{type}/{size}/{file}":    s.serve,
 		"POST /images/{type}/{id}/regenerate": s.auth(s.regenerate),
 		"DELETE /images/{type}/{id}":          s.auth(s.remove),
 		"GET /health": func(w http.ResponseWriter, _ *http.Request) {
@@ -288,7 +288,7 @@ func (s *server) response(typeName, id string, typ config.Type, res result) imag
 		// no siguen enseñando la imagen que tenían guardada.
 		sum := sha256.Sum256(out.Data)
 		resp.Sizes[name] = sizeResponse{
-			URL:   s.publicURL + "/images/" + typeName + "/" + id + "/" + name + "?v=" + hex.EncodeToString(sum[:4]),
+			URL:   s.publicURL + "/images/" + typeName + "/" + name + "/" + fileName(id, typ.Sizes[name].Format) + "?v=" + hex.EncodeToString(sum[:4]),
 			Width: out.Width, Height: out.Height, Bytes: len(out.Data), Format: typ.Sizes[name].Format,
 		}
 	}
@@ -302,6 +302,31 @@ func objectKey(typeName, id, name, format string) string {
 		key += "." + format
 	}
 	return key
+}
+
+// fileName es el final de la dirección, y por tanto el nombre que lleva la
+// imagen al descargarla.
+func fileName(id, format string) string {
+	return id + "." + extension(format)
+}
+
+func parseFileName(name string) (id, format string, ok bool) {
+	id, ext, _ := strings.Cut(name, ".")
+	if idRe.MatchString(id) {
+		for format := range contentTypes {
+			if extension(format) == ext {
+				return id, format, true
+			}
+		}
+	}
+	return "", "", false
+}
+
+func extension(format string) string {
+	if format == config.JPEG {
+		return "jpg"
+	}
+	return format
 }
 
 func metaOf(edit imaging.Edit) map[string]string {
@@ -452,17 +477,26 @@ func (s *server) process(w http.ResponseWriter, r *http.Request, data []byte, ty
 }
 
 func (s *server) serve(w http.ResponseWriter, r *http.Request) {
-	typeName, id, sizeName := r.PathValue("type"), r.PathValue("id"), r.PathValue("size")
+	typeName, sizeName := r.PathValue("type"), r.PathValue("size")
+	id, format, valid := parseFileName(r.PathValue("file"))
 	// Solo se sirven tamaños de la configuración: el original queda fuera.
 	size, ok := s.cfg.Types[typeName].Sizes[sizeName]
-	if !ok || !idRe.MatchString(id) {
+	if !ok || !valid {
 		notFound(w)
 		return
 	}
 
-	obj, err := s.store.Get(r.Context(), objectKey(typeName, id, sizeName, size.Format))
+	obj, err := s.store.Get(r.Context(), objectKey(typeName, id, sizeName, format))
 	if errors.Is(err, storage.ErrNotFound) {
-		notFound(w)
+		if format == size.Format {
+			notFound(w)
+			return
+		}
+		// Se ha regenerado en otro formato: las direcciones ya guardadas llevan
+		// a la imagen de ahora. Es relativa, por si hay un proxy con otra ruta.
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("Location", fileName(id, size.Format))
+		w.WriteHeader(http.StatusFound)
 		return
 	}
 	if err != nil {
@@ -486,7 +520,7 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	h.Set("Content-Type", contentTypes[size.Format])
+	h.Set("Content-Type", contentTypes[format])
 	h.Set("Content-Length", strconv.FormatInt(obj.Size, 10))
 	if r.Method == http.MethodHead {
 		return

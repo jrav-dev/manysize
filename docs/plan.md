@@ -25,7 +25,7 @@ Sin base de datos: todo sale del tipo y del id.
 | Ruta | Clave | Qué hace |
 |---|---|---|
 | `POST /images/:type` | Sí | Sube y devuelve id, medidas, colores y direcciones |
-| `GET /images/:type/:id/:size` | — | Sirve la imagen, con caché larga |
+| `GET /images/:type/:size/:id.:ext` | — | Sirve la imagen, con caché larga |
 | `DELETE /images/:type/:id` | Sí | Borra todos sus tamaños |
 | `POST /images/:type/:id/regenerate` | Sí | Rehace los tamaños si cambia la configuración |
 | `GET /health` | — | Estado del servicio |

@@ -69,7 +69,7 @@ func TestReducedOriginal(t *testing.T) {
 	if !bytes.Equal(storedOriginal(t, store, resp.ID), first) {
 		t.Error("la copia ha cambiado al regenerar")
 	}
-	wantError(t, do(api, "GET", "/images/a/"+resp.ID+"/original", nil), 404, "not_found")
+	wantError(t, do(api, "GET", "/images/a/original/"+resp.ID+".webp", nil), 404, "not_found")
 }
 
 func TestReducedOriginalKeepsSmallFiles(t *testing.T) {
@@ -102,7 +102,7 @@ func TestDiscardedOriginal(t *testing.T) {
 	// No se puede rehacer, pero lo que hay sigue ahí.
 	wantError(t, regenerate(api, "a", resp.ID), 409, "no_original")
 	wantError(t, regenerate(api, "a", strings.Repeat("a", 26)), 404, "not_found")
-	if w := do(api, "GET", path+"/s", nil); w.Code != 200 {
+	if w := do(api, "GET", "/images/a/s/"+resp.ID+".webp", nil); w.Code != 200 {
 		t.Errorf("servir: %d", w.Code)
 	}
 	if w := do(api, "DELETE", path, nil, "X-API-Key", apiKey); w.Code != 204 || len(keys(t, store)) != 0 {

@@ -43,7 +43,7 @@ Entre el reinicio y el momento en que regeneras una imagen:
 | Qué has cambiado | Qué pasa con las que ya tenías |
 |---|---|
 | Las medidas o la calidad | Se sigue viendo la versión anterior |
-| El formato | Ese tamaño da 404 |
+| El formato | Se sigue viendo la versión anterior con la dirección que guardaste. Al regenerarla, esa dirección lleva a la nueva |
 | Has añadido un tamaño | Ese tamaño da 404 |
 | Has quitado un tamaño | Deja de servirse |
 
