@@ -17,6 +17,7 @@
   --sans: "Outfit Variable", system-ui, sans-serif;
   --mono: "Commit Mono", ui-monospace, monospace;
   --gutter: clamp(1.25rem, 4vw, 3rem);
+  --header: 4.75rem;
 }
 
 /* Lo elegido con el botón manda sobre el sistema. */
@@ -24,7 +25,7 @@
 [data-theme="dark"] { color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; scroll-padding-top: var(--header); -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   background: var(--page);
@@ -46,6 +47,9 @@ code, pre { font-family: var(--mono); font-size: 0.875rem; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .wrap { width: min(100%, 78rem); margin-inline: auto; padding-inline: var(--gutter); }
 
+@media (max-width: 40rem) {
+  :root { --header: 3.75rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }

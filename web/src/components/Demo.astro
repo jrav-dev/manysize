@@ -251,7 +251,7 @@ const formats = ["webp", "avif", "jpeg"];
     .demo { grid-template-columns: minmax(0, 1fr); }
     /* La imagen se queda a la vista mientras se cambia el JSON. */
     .out { display: contents; }
-    .stage { position: sticky; top: 0; z-index: 1; height: min((100vw - 2 * var(--gutter)) * 2 / 3, 28rem); }
+    .stage { position: sticky; top: var(--header); z-index: 1; height: min((100vw - 2 * var(--gutter)) * 2 / 3, 28rem); }
     .panel { order: 1; }
     tbody { padding-inline: 1.25rem; }
     .colors { padding-inline: 1.25rem; }

@@ -5,6 +5,7 @@ import "../styles/global.css";
 import Command from "../components/Command.astro";
 import Demo from "../components/Demo.astro";
 import Flow from "../components/Flow.astro";
+import Focus from "../components/Focus.astro";
 import Logo from "../components/Logo.astro";
 import ThemeButton from "../components/ThemeButton.astro";
 
@@ -59,8 +60,8 @@ image.colors.dominant;  // "#86b69c"`;
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
-    <div class="top">
-      <header class="wrap">
+    <header>
+      <div class="wrap">
         <a class="logo" href="/" aria-label="Manysize, inicio"><Logo aria-hidden="true" /></a>
         <nav aria-label="Principal">
           <a class="extra" href="#como-encaja">Cómo encaja</a>
@@ -69,8 +70,10 @@ image.colors.dominant;  // "#86b69c"`;
           <a href={repo}>GitHub</a>
           <ThemeButton />
         </nav>
-      </header>
+      </div>
+    </header>
 
+    <div class="top">
       <div class="wrap hero">
         <h1>Una imagen, <br />todos sus tamaños</h1>
         <div class="intro">
@@ -92,6 +95,13 @@ image.colors.dominant;  // "#86b69c"`;
       <section class="wrap" id="como-encaja">
         <h2>Tu aplicación sube una. Manysize hace el resto.</h2>
         <Flow />
+      </section>
+
+      <section class="wrap" id="centrar">
+        <h2 class="tight">Que no se pierda lo importante</h2>
+        <p class="sub">Un banner es muy alargado en el ordenador y cuadrado en el móvil. Mueve el punto y gira la foto: cada tamaño se recorta a su manera, sin perderlo.</p>
+        <Focus />
+        <p class="note">Aquí recorta tu navegador, con las mismas cuentas que Manysize. <a href="/docs/guias/girar-y-recortar/">Cómo se usa</a></p>
       </section>
 
       <section class="wrap features">
@@ -142,7 +152,8 @@ image.colors.dominant;  // "#86b69c"`;
 
 <style>
   .top { background: var(--hero); padding-bottom: 15rem; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.5rem; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--hero); }
+  header .wrap { height: var(--header); display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
   .logo { color: inherit; }
   .logo :global(svg) { height: 2.5rem; width: auto; }
   nav { display: flex; align-items: center; gap: clamp(1rem, 2.5vw, 2rem); }
@@ -162,6 +173,9 @@ image.colors.dominant;  // "#86b69c"`;
 
   section { padding-block: clamp(4.5rem, 10vw, 8rem) 0; }
   section > h2 { max-width: 17em; margin-bottom: clamp(2.5rem, 5vw, 4rem); }
+
+  section > h2.tight { margin-bottom: 1.25rem; }
+  .sub { max-width: 40rem; margin-bottom: clamp(2rem, 4vw, 3rem); color: var(--muted); }
 
   .features ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 2.5rem 3.5rem; }
   .features p { margin-top: 0.4rem; color: var(--muted); }

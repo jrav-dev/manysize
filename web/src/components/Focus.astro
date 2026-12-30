@@ -1,0 +1,181 @@
+---
+import data from "../data/demo.json";
+import { straighten, crop, place } from "../edit";
+
+const { width, height } = data.photo;
+const src = "/demo/photo/2000.webp";
+const outputs = [
+  { name: "wide", label: "En el ordenador", width: 1920, height: 480 },
+  { name: "mobile", label: "En el móvil", width: 800, height: 800 },
+];
+const start = { rotate: 0, focus: { x: 0.79, y: 0.79 } };
+const view = straighten({ width, height }, start.rotate);
+---
+
+<div class="focus" data-focus={JSON.stringify({ image: { width, height }, start, outputs })}>
+  <div class="editor">
+    <div class="view" data-view style={`aspect-ratio:${view.width}/${view.height}`}>
+      <img src={src} alt="Una barca en un lago al amanecer, con montañas al fondo" loading="lazy" draggable="false" style={place({ width, height }, view, start.rotate)} />
+      <button type="button" data-point aria-label="Punto importante. Muévelo con las flechas" style={`left:${start.focus.x * 100}%;top:${start.focus.y * 100}%`}></button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <label>
+      <span>Girar <output data-degrees>0°</output></span>
+      <input type="range" min="-15" max="15" step="0.5" value={start.rotate} data-rotate />
+    </label>
+    <div class="sent">
+      <p>Esto es lo que mandas con la imagen:</p>
+      <pre data-json>{`{
+  "rotate": 0,
+  "focus": { "x": 0.79, "y": 0.79 }
+}`}</pre>
+    </div>
+    <button type="button" class="reset" data-reset>Dejarlo en el centro</button>
+  </div>
+
+  <div class="results">
+    {outputs.map((o) => (
+      <figure style={`flex-grow:${o.width / o.height}`}>
+        <div class="cut" data-cut={o.name} style={`aspect-ratio:${o.width}/${o.height}`}>
+          <img src={src} alt="" loading="lazy" style={place({ width, height }, crop(view, o, start.focus), start.rotate)} />
+        </div>
+        <figcaption>{o.label} <span>{o.width} × {o.height}</span></figcaption>
+      </figure>
+    ))}
+  </div>
+</div>
+
+<script>
+  import { straighten, crop, place, type Point, type Size } from "../edit";
+
+  const root = document.querySelector<HTMLElement>("[data-focus]")!;
+  const $ = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const { image, start, outputs } = JSON.parse(root.dataset.focus!) as {
+    image: Size; start: { rotate: number; focus: Point }; outputs: (Size & { name: string })[];
+  };
+  const view = $("[data-view]");
+  const point = $("[data-point]");
+  const slider = $<HTMLInputElement>("[data-rotate]");
+  const reset = $<HTMLButtonElement>("[data-reset]");
+  let { rotate, focus } = start;
+  // Sin redondear, para que el punto no se vaya moviendo al girar de un lado a otro.
+  let exact = focus;
+
+  function draw() {
+    const region = straighten(image, rotate);
+    view.style.aspectRatio = `${region.width}/${region.height}`;
+    Object.assign(view.querySelector("img")!.style, place(image, region, rotate));
+    Object.assign(point.style, { left: `${focus.x * 100}%`, top: `${focus.y * 100}%` });
+    for (const size of outputs) {
+      Object.assign($<HTMLElement>(`[data-cut=${size.name}] img`).style, place(image, crop(region, size, focus), rotate));
+    }
+    const degrees = `${rotate.toLocaleString("es")}°`;
+    $("[data-degrees]").textContent = degrees;
+    slider.setAttribute("aria-valuetext", degrees);
+    $("[data-json]").textContent = `{\n  "rotate": ${rotate},\n  "focus": { "x": ${focus.x}, "y": ${focus.y} }\n}`;
+    reset.disabled = focus.x === 0.5 && focus.y === 0.5 && rotate === 0;
+  }
+
+  const round = (value: number) => Math.round(Math.max(0, Math.min(1, value)) * 100) / 100;
+  function move(x: number, y: number) {
+    exact = { x, y };
+    focus = { x: round(x), y: round(y) };
+    draw();
+  }
+  function follow(event: MouseEvent) {
+    const box = view.getBoundingClientRect();
+    move(round((event.clientX - box.left) / box.width), round((event.clientY - box.top) / box.height));
+  }
+
+  // Con el ratón se arrastra desde cualquier sitio. Con el dedo, solo desde el
+  // punto: el resto de la foto tiene que dejar bajar por la página.
+  view.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || (event.pointerType !== "mouse" && event.target !== point)) return;
+    event.preventDefault();
+    point.focus({ preventScroll: true });
+    view.setPointerCapture(event.pointerId);
+    if (event.target !== point) follow(event);
+  });
+  view.addEventListener("pointermove", (event) => {
+    if (view.hasPointerCapture(event.pointerId)) follow(event);
+  });
+  view.addEventListener("click", (event) => {
+    if (event.target !== point) follow(event);
+  });
+  point.addEventListener("keydown", (event) => {
+    const step = event.shiftKey ? 0.1 : 0.02;
+    const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    move(focus.x + by[0], focus.y + by[1]);
+  });
+  slider.addEventListener("input", () => {
+    // El punto va pegado a la foto: se gira con ella.
+    const [before, after] = [straighten(image, rotate), straighten(image, Number(slider.value))];
+    const angle = ((Number(slider.value) - rotate) * Math.PI) / 180;
+    const [x, y] = [(exact.x - 0.5) * before.width, (exact.y - 0.5) * before.height];
+    rotate = Number(slider.value);
+    move(
+      0.5 + (x * Math.cos(angle) - y * Math.sin(angle)) / after.width,
+      0.5 + (x * Math.sin(angle) + y * Math.cos(angle)) / after.height,
+    );
+  });
+  reset.addEventListener("click", () => {
+    rotate = 0;
+    slider.value = "0";
+    move(0.5, 0.5);
+  });
+
+  // Al volver atrás, el navegador puede recordar otro giro.
+  rotate = Number(slider.value);
+  draw();
+</script>
+
+<style>
+  .focus { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 1.75rem clamp(1.5rem, 4vw, 3.5rem); }
+
+  /* El hueco no cambia al girar: dentro, la foto se ajusta. */
+  .editor { aspect-ratio: 3 / 2; container-type: size; display: grid; place-items: center; border-radius: 1.25rem; background: var(--panel); overflow: clip; }
+  .view { position: relative; overflow: clip; width: 100cqw; max-width: 100%; max-height: 100%; cursor: crosshair; user-select: none; }
+  .view img, .cut img { position: absolute; height: auto; max-width: none; }
+  [data-point] {
+    position: absolute; width: 3.25rem; height: 3.25rem; padding: 0; margin: -1.625rem 0 0 -1.625rem;
+    border: 3px solid #fff; border-radius: 50%; cursor: grab; touch-action: none;
+    background: radial-gradient(circle, #fff 0 0.14rem, var(--cocoa) 0.16rem 0.24rem, transparent 0.27rem);
+    box-shadow: 0 0 0 2px var(--cocoa), inset 0 0 0 2px var(--cocoa);
+  }
+  [data-point]:active { cursor: grabbing; }
+  [data-point]:focus-visible { outline: 3px solid var(--peach); outline-offset: 4px; border-radius: 50%; }
+
+  .controls { display: flex; flex-direction: column; gap: 1.5rem; align-items: start; justify-content: center; }
+  label { width: 100%; }
+  label span { display: flex; justify-content: space-between; font-weight: 500; }
+  output { font-variant-numeric: tabular-nums; }
+  input { width: 100%; height: 2rem; margin: 0; accent-color: var(--orange); cursor: pointer; }
+  .sent { width: 100%; }
+  .sent p { color: var(--muted); }
+  pre { margin-top: 0.6rem; padding: 1rem 1.25rem; border-radius: 0.9rem; background: var(--panel); color: #fbe9df; line-height: 1.6; overflow-x: auto; }
+  .reset { font: inherit; font-weight: 500; color: inherit; background: none; border: 0; border-radius: 0.8rem; padding: 0.6rem 1.15rem; box-shadow: inset 0 0 0 2px currentColor; cursor: pointer; }
+  .reset:disabled { opacity: 0.45; cursor: default; }
+
+  .results { grid-column: 1 / -1; display: flex; gap: 1rem; }
+  .results figure { flex: 1 1 0; min-width: 0; }
+  .cut { position: relative; overflow: clip; border-radius: 0.9rem; }
+  figcaption { margin-top: 0.6rem; font-weight: 500; font-size: 1rem; }
+  figcaption span { color: var(--muted); font-weight: 400; margin-left: 0.4rem; white-space: nowrap; }
+
+  @media (max-width: 52rem) {
+    .focus { grid-template-columns: minmax(0, 1fr); }
+    .controls { display: contents; }
+    /* Los resultados, a la vista mientras se mueve el punto. */
+    .results { order: 1; }
+    .sent { order: 2; }
+    .reset { order: 3; justify-self: start; }
+  }
+  @media (max-width: 40rem) {
+    .results { flex-direction: column; }
+    .results figure:last-child { width: 62%; }
+  }
+</style>
