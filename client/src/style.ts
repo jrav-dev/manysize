@@ -1,5 +1,5 @@
 // Los colores del componente se cambian desde fuera con las variables --manysize-*.
-const theme = `
+const theme: string = `
 :host {
   --accent: var(--manysize-accent, light-dark(#a83c17, #f6b89a));
   --accent-text: var(--manysize-accent-text, light-dark(#fff, #2b1a14));
@@ -26,7 +26,7 @@ button { cursor: pointer; }
 .button:disabled { opacity: 0.45; cursor: default; }
 `;
 
-export const editorStyle = `${theme}
+export const editorStyle: string = `${theme}
 :host { display: block; container-type: inline-size; }
 .empty {
   display: grid; place-content: center; justify-items: center; gap: 0.75rem;
@@ -101,7 +101,7 @@ figcaption span { color: var(--muted); font-weight: 400; font-variant-numeric: t
 }
 `;
 
-export const dialogStyle = `${theme}
+export const dialogStyle: string = `${theme}
 dialog {
   width: min(64rem, 100% - 2rem); max-width: none; max-height: calc(100dvh - 2rem); padding: 0; border: 0;
   color: var(--text); background: var(--surface); border-radius: calc(var(--radius) * 1.4); overflow: clip;

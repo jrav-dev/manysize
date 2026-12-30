@@ -7,7 +7,9 @@ El cliente de Manysize trae un editor para tu web: quien sube la imagen la gira,
 
 **No sube nada ni toca la imagen.** Te da el archivo y los [retoques](/docs/guias/girar-y-recortar/) para que los mandes desde tu servidor. Así la clave de Manysize no llega al navegador.
 
-El cliente aún no está en npm: [se instala desde el repositorio](/docs/guias/en-tu-codigo/#typescript-y-javascript).
+```bash
+npm install manysize
+```
 
 ## En una ventana
 

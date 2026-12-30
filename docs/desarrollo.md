@@ -39,3 +39,14 @@ git tag -a v1.2.3 -m "Manysize 1.2.3" && git push origin v1.2.3
 ```
 
 GitHub pasa las pruebas y publica la imagen para Intel/AMD y ARM en `ghcr.io/jrav-dev/manysize`, como `1.2.3`, `1.2`, `1` y `latest`.
+
+El cliente lleva su propia versión y se publica aparte, a mano. Cambia `version` en `client/package.json` y:
+
+```bash
+cd client
+npm ci
+npm login
+npm publish
+```
+
+Antes de subirlo, npm comprueba los tipos y compila. Para ver qué se subiría, sin publicar: `npm publish --dry-run`.

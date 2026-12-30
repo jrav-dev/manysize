@@ -90,7 +90,7 @@ Te responde con las direcciones de cada tamaño. Abre una en el navegador y ahí
 
 **2. Añade Manysize a tu `compose.yml`**, copiándolo del [ejemplo](example/compose.yml).
 
-**3. Manda las imágenes desde tu servidor.** Con el [cliente para TypeScript](client/README.md):
+**3. Manda las imágenes desde tu servidor.** Con el [cliente para TypeScript](client/README.md), `npm install manysize`:
 
 ```ts
 const image = await manysize.upload("avatar", file);
@@ -98,8 +98,6 @@ image.sizes.small?.url; // la dirección para enseñarla
 ```
 
 O desde cualquier otro lenguaje, con una petición como la de arriba. Hay ejemplos en PHP y Python en los [docs](web/src/content/docs/docs/guias/en-tu-codigo.md).
-
-> El cliente aún no está en npm: de momento se instala desde este repositorio.
 
 ## Cómo está hecho
 

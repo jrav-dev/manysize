@@ -9,14 +9,10 @@ Con la clave se puede subir y borrar. No la pongas en el código que llega al na
 
 ## TypeScript y JavaScript
 
-Hay un cliente sin dependencias, para Node 20.3 o posterior. Aún no está en npm; de momento se instala desde el repositorio:
+Hay un cliente sin dependencias, para Node 20.3 o posterior. Trae también un [editor de imágenes](/docs/guias/editor/) para tu web.
 
 ```bash
-cd manysize/client
-npm install
-npm pack
-cd ../../tu-proyecto
-npm install ../manysize/client/manysize-0.1.0.tgz
+npm install manysize
 ```
 
 Después:
