@@ -1,0 +1,308 @@
+{
+ "photo": {
+  "width": 3600,
+  "height": 2400,
+  "bytes": 1502430,
+  "colors": {
+   "dominant": "#ecc5ac",
+   "vibrant": "#43768c",
+   "darkVibrant": "#2c5b78",
+   "lightVibrant": "#ecc5ac",
+   "muted": "#568a99",
+   "darkMuted": "#47575a",
+   "lightMuted": "#d4baa9"
+  },
+  "widths": [
+   320,
+   480,
+   800,
+   1200,
+   1600,
+   2000
+  ],
+  "sizes": {
+   "avif": {
+    "1200": {
+     "height": 800,
+     "bytes": 25042
+    },
+    "1600": {
+     "height": 1067,
+     "bytes": 37308
+    },
+    "2000": {
+     "height": 1333,
+     "bytes": 51278
+    },
+    "320": {
+     "height": 213,
+     "bytes": 4127
+    },
+    "480": {
+     "height": 320,
+     "bytes": 7056
+    },
+    "800": {
+     "height": 533,
+     "bytes": 14188
+    }
+   },
+   "jpeg": {
+    "1200": {
+     "height": 800,
+     "bytes": 80608
+    },
+    "1600": {
+     "height": 1067,
+     "bytes": 135506
+    },
+    "2000": {
+     "height": 1333,
+     "bytes": 219164
+    },
+    "320": {
+     "height": 213,
+     "bytes": 10005
+    },
+    "480": {
+     "height": 320,
+     "bytes": 18669
+    },
+    "800": {
+     "height": 533,
+     "bytes": 41622
+    }
+   },
+   "webp": {
+    "1200": {
+     "height": 800,
+     "bytes": 36098
+    },
+    "1600": {
+     "height": 1067,
+     "bytes": 54588
+    },
+    "2000": {
+     "height": 1333,
+     "bytes": 75238
+    },
+    "320": {
+     "height": 213,
+     "bytes": 5402
+    },
+    "480": {
+     "height": 320,
+     "bytes": 9652
+    },
+    "800": {
+     "height": 533,
+     "bytes": 20368
+    }
+   }
+  }
+ },
+ "avatar": {
+  "width": 2000,
+  "height": 2000,
+  "bytes": 619639,
+  "colors": {
+   "dominant": "#86b69c",
+   "vibrant": "#e2ac36",
+   "darkVibrant": "#3a826e",
+   "lightVibrant": "#fbe5a9",
+   "muted": "#86b69c",
+   "darkMuted": "#478b76",
+   "lightMuted": "#b4c39c"
+  },
+  "widths": [
+   40,
+   80,
+   160,
+   240,
+   400,
+   640
+  ],
+  "sizes": {
+   "avif": {
+    "160": {
+     "height": 160,
+     "bytes": 2408
+    },
+    "240": {
+     "height": 240,
+     "bytes": 3665
+    },
+    "40": {
+     "height": 40,
+     "bytes": 669
+    },
+    "400": {
+     "height": 400,
+     "bytes": 7100
+    },
+    "640": {
+     "height": 640,
+     "bytes": 12503
+    },
+    "80": {
+     "height": 80,
+     "bytes": 1095
+    }
+   },
+   "jpeg": {
+    "160": {
+     "height": 160,
+     "bytes": 5611
+    },
+    "240": {
+     "height": 240,
+     "bytes": 9726
+    },
+    "40": {
+     "height": 40,
+     "bytes": 1141
+    },
+    "400": {
+     "height": 400,
+     "bytes": 19633
+    },
+    "640": {
+     "height": 640,
+     "bytes": 37246
+    },
+    "80": {
+     "height": 80,
+     "bytes": 2254
+    }
+   },
+   "webp": {
+    "160": {
+     "height": 160,
+     "bytes": 3172
+    },
+    "240": {
+     "height": 240,
+     "bytes": 5354
+    },
+    "40": {
+     "height": 40,
+     "bytes": 584
+    },
+    "400": {
+     "height": 400,
+     "bytes": 10352
+    },
+    "640": {
+     "height": 640,
+     "bytes": 17984
+    },
+    "80": {
+     "height": 80,
+     "bytes": 1294
+    }
+   }
+  }
+ },
+ "cover": {
+  "width": 2000,
+  "height": 3000,
+  "bytes": 636174,
+  "colors": {
+   "dominant": "#271344",
+   "vibrant": "#762e70",
+   "darkVibrant": "#271344",
+   "lightVibrant": "#ffc895",
+   "muted": "#a85879",
+   "darkMuted": "#442b4b",
+   "lightMuted": "#c7a889"
+  },
+  "widths": [
+   120,
+   240,
+   400,
+   600,
+   900,
+   1200
+  ],
+  "sizes": {
+   "avif": {
+    "120": {
+     "height": 180,
+     "bytes": 3081
+    },
+    "1200": {
+     "height": 1800,
+     "bytes": 30747
+    },
+    "240": {
+     "height": 360,
+     "bytes": 6897
+    },
+    "400": {
+     "height": 600,
+     "bytes": 10671
+    },
+    "600": {
+     "height": 900,
+     "bytes": 15299
+    },
+    "900": {
+     "height": 1350,
+     "bytes": 22284
+    }
+   },
+   "jpeg": {
+    "120": {
+     "height": 180,
+     "bytes": 6421
+    },
+    "1200": {
+     "height": 1800,
+     "bytes": 139344
+    },
+    "240": {
+     "height": 360,
+     "bytes": 17076
+    },
+    "400": {
+     "height": 600,
+     "bytes": 33127
+    },
+    "600": {
+     "height": 900,
+     "bytes": 53112
+    },
+    "900": {
+     "height": 1350,
+     "bytes": 90097
+    }
+   },
+   "webp": {
+    "120": {
+     "height": 180,
+     "bytes": 4408
+    },
+    "1200": {
+     "height": 1800,
+     "bytes": 45664
+    },
+    "240": {
+     "height": 360,
+     "bytes": 10162
+    },
+    "400": {
+     "height": 600,
+     "bytes": 16354
+    },
+    "600": {
+     "height": 900,
+     "bytes": 23650
+    },
+    "900": {
+     "height": 1350,
+     "bytes": 35250
+    }
+   }
+  }
+ }
+}

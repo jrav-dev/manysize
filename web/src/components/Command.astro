@@ -1,0 +1,34 @@
+---
+interface Props { code: string; copy?: boolean }
+const { code, copy = true } = Astro.props;
+---
+
+<div class="command">
+  <pre tabindex="0"><code>{code}</code></pre>
+  {copy && <button type="button" data-copy={code}>Copiar</button>}
+</div>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>("[data-copy]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy!);
+        button.textContent = "Copiado";
+      } catch {
+        button.textContent = "No se pudo copiar";
+      }
+      setTimeout(() => (button.textContent = "Copiar"), 2000);
+    });
+  });
+</script>
+
+<style>
+  .command { display: flex; align-items: start; background: var(--panel); color: #fbe9df; border-radius: 0.9rem; }
+  pre { flex: 1; min-width: 0; overflow-x: auto; padding: 1rem 1.15rem; line-height: 1.65; }
+  button {
+    margin: 0.6rem 0.6rem 0 0; padding: 0.3rem 0.7rem;
+    font: 500 0.9375rem var(--sans); color: var(--peach);
+    background: #ffffff14; border: 0; border-radius: 0.5rem; cursor: pointer;
+  }
+  button:hover { background: #ffffff29; }
+</style>

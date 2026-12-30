@@ -1,0 +1,52 @@
+:root {
+  color-scheme: light dark;
+  --peach: #f6b89a;
+  --orange: #ea7446;
+  --rust: #a83c17;
+  --cocoa: #2b1a14;
+
+  --page: light-dark(#ffffff, #1c100c);
+  --text: light-dark(#2b1a14, #fbe9df);
+  --muted: light-dark(#6d5046, #c9a798);
+  --line: light-dark(#ecd9cf, #46291f);
+  /* Más claro que el melocotón, para que el logo no se pierda encima. */
+  --hero: light-dark(#fde0d2, #46271b);
+  --link: light-dark(#a83c17, #f6b89a);
+  --panel: light-dark(#2b1a14, #150b08);
+
+  --sans: "Outfit Variable", system-ui, sans-serif;
+  --mono: "Commit Mono", ui-monospace, monospace;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+}
+
+/* Lo elegido con el botón manda sobre el sistema. */
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 400 1.125rem/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p, ol, ul, dl, dd, figure, pre { margin: 0; }
+h1, h2, h3 { font-weight: 600; text-wrap: balance; }
+h2 { font-size: clamp(2rem, 4.4vw, 3.25rem); line-height: 1.05; letter-spacing: -0.03em; }
+h3 { font-size: 1.375rem; line-height: 1.25; letter-spacing: -0.01em; }
+p { text-wrap: pretty; }
+ol, ul { padding: 0; list-style: none; }
+img, svg { display: block; }
+a { color: var(--link); text-underline-offset: 0.2em; }
+code, pre { font-family: var(--mono); font-size: 0.875rem; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 4px; }
+
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wrap { width: min(100%, 78rem); margin-inline: auto; padding-inline: var(--gutter); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

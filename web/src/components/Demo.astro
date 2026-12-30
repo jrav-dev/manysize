@@ -1,0 +1,270 @@
+---
+import data from "../data/demo.json";
+import { kinds, start, scale, palette, pixels, weight, names } from "../demo";
+
+const kind = "photo";
+const image = data[kind];
+const formats = ["webp", "avif", "jpeg"];
+---
+
+<section class="demo" aria-labelledby="demo-title" data-demo>
+  <div class="panel">
+    <h2 id="demo-title">Cambia el JSON y mira qué sale</h2>
+    <fieldset>
+      <legend class="hidden">Imagen de ejemplo</legend>
+      {Object.entries(kinds).map(([id, { label }]) => (
+        <label>
+          <input type="radio" name="kind" value={id} checked={id === kind} />
+          <span>{label}</span>
+        </label>
+      ))}
+    </fieldset>
+    <div class="json">
+      <div>{"{"}</div>
+      <div class="i1">"types": {"{"}</div>
+      <div class="i2">"<b data-kind>{kind}</b>": {"{"}</div>
+      <div class="i3">"sizes": {"{"}</div>
+      {names.map((name, i) => (
+        <div class="size" data-row={name}>
+          <div class="i4">"{name}": {"{"}</div>
+          <div class="i5">"width": <select data-width aria-label={`Ancho de ${name}`}>
+            {image.widths.map((w) => <option selected={w === start[kind][name].width}>{w}</option>)}
+          </select>,</div>
+          <div class="i5">"format": "<select data-format aria-label={`Formato de ${name}`}>
+            {formats.map((f) => <option selected={f === "webp"}>{f}</option>)}
+          </select>"</div>
+          <div class="i4">{"}"}{i < 2 && ","}</div>
+        </div>
+      ))}
+      <div class="i3">{"}"}</div>
+      <div class="i2">{"}"}</div>
+      <div class="i1">{"}"}</div>
+      <div>{"}"}</div>
+    </div>
+  </div>
+
+  <div class="out">
+    <div class="stage" style={`background:${image.colors.darkVibrant}`}>
+      <div class="fit" data-fit style={`aspect-ratio:${image.width}/${image.height}`}>
+        {names.map((name) => {
+          const { width, format } = start[kind][name];
+          return (
+            <figure data-image={name} style={`width:${scale(kind, width)}%;z-index:${3000 - width}`}>
+              <img src={`/demo/${kind}/${width}.${format}`} alt={name === "large" ? kinds[kind].alt : ""} />
+              <figcaption>{name}</figcaption>
+            </figure>
+          );
+        })}
+      </div>
+    </div>
+
+    <table>
+      <caption class="hidden">Medidas y peso de cada tamaño</caption>
+      <thead class="hidden"><tr><th>Tamaño</th><th>Medidas</th><th>Peso</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">Tu original</th>
+          <td data-original="pixels">{pixels(image.width, image.height)}</td>
+          <td data-original="weight">{weight(image.bytes)}</td>
+        </tr>
+        {[...names].reverse().map((name) => {
+          const { width, format } = start[kind][name];
+          const size = (image.sizes as any)[format][width];
+          return (
+            <tr data-result={name}>
+              <th scope="row">{name}</th>
+              <td data-pixels>{pixels(width, size.height)}</td>
+              <td data-weight>{weight(size.bytes)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+    <div class="colors">
+      <span>Sus colores</span>
+      <ul data-colors>
+        {palette(kind).map(([name, value]) => (
+          <li style={`background:${value}`} title={`${name}: ${value}`}><span class="hidden">{name}: {value}</span></li>
+        ))}
+      </ul>
+    </div>
+    <p class="hidden" aria-live="polite" data-live></p>
+  </div>
+</section>
+
+<script>
+  import data from "../data/demo.json";
+  import { kinds, start, scale, palette, pixels, weight, names, type Kind } from "../demo";
+
+  const root = document.querySelector<HTMLElement>("[data-demo]")!;
+  const $ = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  // Se recuerda lo elegido en cada imagen al cambiar de una a otra.
+  const chosen = structuredClone(start);
+  let kind: Kind = "photo";
+
+  function draw() {
+    const image = data[kind];
+    for (const name of names) {
+      const { width, format } = chosen[kind][name];
+      const size = (image.sizes as any)[format][width];
+      const figure = $(`[data-image=${name}]`);
+      figure.style.width = `${scale(kind, width)}%`;
+      figure.style.zIndex = String(3000 - width);
+      const img = figure.querySelector("img")!;
+      img.src = `/demo/${kind}/${width}.${format}`;
+      if (name === "large") img.alt = kinds[kind].alt;
+      $(`[data-result=${name}] [data-pixels]`).textContent = pixels(width, size.height);
+      $(`[data-result=${name}] [data-weight]`).textContent = weight(size.bytes);
+    }
+    labels();
+  }
+
+  /** Oculta el nombre de un tamaño si otro lo taparía. */
+  function labels() {
+    const fit = $("[data-fit]").clientWidth;
+    const ratio = data[kind].height / data[kind].width;
+    for (const name of names) {
+      const own = chosen[kind][name].width;
+      const wide = (scale(kind, own) / 100) * fit;
+      const covered = names.some((other) => {
+        const width = chosen[kind][other].width;
+        if (other === name || width > own || (width === own && names.indexOf(other) < names.indexOf(name))) return false;
+        return ((scale(kind, own) - scale(kind, width)) / 100) * fit * ratio < 32;
+      });
+      $(`[data-image=${name}]`).classList.toggle("bare", covered || wide < 76);
+    }
+  }
+
+  function pick(next: Kind) {
+    kind = next;
+    const image = data[kind];
+    $("[data-kind]").textContent = kind;
+    $("[data-fit]").style.aspectRatio = `${image.width}/${image.height}`;
+    $(".stage").style.background = image.colors.darkVibrant;
+    $("[data-original=pixels]").textContent = pixels(image.width, image.height);
+    $("[data-original=weight]").textContent = weight(image.bytes);
+    for (const name of names) {
+      const select = $<HTMLSelectElement>(`[data-row=${name}] [data-width]`);
+      select.replaceChildren(...image.widths.map((width) => new Option(String(width))));
+      select.value = String(chosen[kind][name].width);
+      $<HTMLSelectElement>(`[data-row=${name}] [data-format]`).value = chosen[kind][name].format;
+    }
+    $("[data-colors]").replaceChildren(
+      ...palette(kind).map(([name, value]) => {
+        const li = document.createElement("li");
+        li.style.background = value;
+        li.title = `${name}: ${value}`;
+        const text = document.createElement("span");
+        text.className = "hidden";
+        text.textContent = li.title;
+        li.append(text);
+        return li;
+      }),
+    );
+    draw();
+  }
+
+  root.addEventListener("change", (event) => {
+    const input = event.target as HTMLInputElement | HTMLSelectElement;
+    if (input instanceof HTMLInputElement) return pick(input.value as Kind);
+    const name = input.closest<HTMLElement>("[data-row]")!.dataset.row as (typeof names)[number];
+    if ("width" in input.dataset) chosen[kind][name].width = Number(input.value);
+    else chosen[kind][name].format = input.value;
+    draw();
+    const { width, format } = chosen[kind][name];
+    const size = (data[kind].sizes as any)[format][width];
+    $("[data-live]").textContent = `${name}: ${pixels(width, size.height)}, ${weight(size.bytes)}`;
+  });
+
+  // Al volver atrás, el navegador puede recordar otra imagen elegida.
+  pick(($<HTMLInputElement>("input:checked")?.value as Kind) ?? "photo");
+  new ResizeObserver(labels).observe($("[data-fit]"));
+</script>
+
+<style>
+  .demo {
+    display: grid;
+    grid-template-columns: 21rem minmax(0, 1fr);
+    border-radius: 1.75rem;
+    overflow: clip;
+    background: var(--panel);
+    color: #fbe9df;
+  }
+  .panel { padding: 1.75rem; display: flex; flex-direction: column; gap: 1.25rem; }
+  h2 { font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.01em; }
+
+  fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 0.25rem; }
+  fieldset label { cursor: pointer; }
+  fieldset input { position: absolute; opacity: 0; }
+  fieldset span { display: block; padding: 0.35rem 0.85rem; border-radius: 0.6rem; color: #dcbcae; }
+  fieldset label:hover span { color: #fff; }
+  fieldset input:checked + span { background: var(--peach); color: var(--cocoa); font-weight: 500; }
+  fieldset input:focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
+
+  .json { font: 0.875rem/1.62 var(--mono); color: #dcbcae; white-space: pre; }
+  .json b { font-weight: 400; color: #fff; }
+  .i1 { padding-left: 1ch; } .i2 { padding-left: 2ch; } .i3 { padding-left: 3ch; }
+  .i4 { padding-left: 4ch; } .i5 { padding-left: 6ch; }
+  select {
+    appearance: none;
+    field-sizing: content;
+    font: inherit;
+    color: var(--peach);
+    background: #ffffff14;
+    border: 0;
+    border-bottom: 2px solid var(--orange);
+    border-radius: 0.3rem 0.3rem 0 0;
+    padding: 0 0.45ch;
+    margin: 0 1px;
+    cursor: pointer;
+  }
+  select:hover { background: #ffffff29; }
+  select:focus-visible { outline-color: #fff; }
+  option { color: var(--cocoa); background: #fff; }
+
+  .out { display: flex; flex-direction: column; min-width: 0; }
+  .stage { height: 30rem; display: flex; align-items: end; transition: background 0.3s; }
+  /* Los tamaños comparten la esquina de abajo a la izquierda, como en el logo. */
+  .fit { position: relative; max-width: 100%; max-height: 100%; height: 100%; }
+  figure { position: absolute; left: 0; bottom: 0; transition: width 0.35s cubic-bezier(0.3, 0.9, 0.3, 1); }
+  figure img { width: 100%; height: auto; border-radius: 0 0.9rem 0 0; box-shadow: 0 0 0 3px #fff; }
+  figcaption {
+    position: absolute; top: 0.5rem; right: 0.5rem;
+    padding: 0.05rem 0.5rem; border-radius: 0.4rem;
+    background: #1c100cd9; color: #fff; font-size: 0.8125rem;
+  }
+  .bare figcaption { display: none; }
+
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  tbody { display: grid; grid-template-columns: repeat(4, 1fr); padding: 1.25rem 1.75rem 0.75rem; gap: 1rem; }
+  tr { display: grid; }
+  th { font-weight: 400; text-align: left; color: #dcbcae; font-size: 1rem; }
+  td { padding: 0; }
+  td:last-child { order: 1; font-size: 1.625rem; font-weight: 600; line-height: 1.25; }
+  td:nth-child(2) { order: 2; color: #dcbcae; font-size: 0.9375rem; }
+
+  .colors { display: flex; align-items: center; gap: 1rem; padding: 0.25rem 1.75rem 1.5rem; color: #dcbcae; font-size: 1rem; }
+  .colors ul { display: flex; flex: 1; gap: 0.3rem; }
+  .colors :global(li) { flex: 1; height: 1.75rem; border-radius: 0.4rem; }
+
+  @media (max-width: 62rem) {
+    .demo { grid-template-columns: minmax(0, 1fr); }
+    /* La imagen se queda a la vista mientras se cambia el JSON. */
+    .out { display: contents; }
+    .stage { position: sticky; top: 0; z-index: 1; height: min((100vw - 2 * var(--gutter)) * 2 / 3, 28rem); }
+    .panel { order: 1; }
+    tbody { padding-inline: 1.25rem; }
+    .colors { padding-inline: 1.25rem; }
+    .panel { padding: 0.5rem 1.25rem 1.5rem; }
+    select { min-height: 1.75rem; }
+  }
+  @media (max-width: 40rem) {
+    .demo { border-radius: 1.25rem; }
+    tbody { display: table-row-group; }
+    table { width: calc(100% - 2.5rem); margin: 0.9rem 1.25rem 0.6rem; }
+    tr { display: table-row; }
+    th, td { padding: 0.2rem 0; }
+    td:nth-child(2) { text-align: right; }
+    td:last-child { font-size: 1.0625rem; text-align: right; }
+  }
+</style>

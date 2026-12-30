@@ -1,0 +1,193 @@
+---
+import "@fontsource-variable/outfit";
+import "@fontsource/commit-mono";
+import "../styles/global.css";
+import Command from "../components/Command.astro";
+import Demo from "../components/Demo.astro";
+import Flow from "../components/Flow.astro";
+import Logo from "../components/Logo.astro";
+import ThemeButton from "../components/ThemeButton.astro";
+
+const repo = "https://github.com/jrav-dev/manysize";
+const docs = `${repo}/blob/main/docs/referencia.md`;
+const title = "Manysize: una imagen, todos sus tamaños";
+const description = "Un servicio pequeño que recibe las imágenes de tu proyecto, crea los tamaños que necesites y las sirve. En tu servidor, con Docker.";
+
+const features = [
+  ["Si cambias de idea, se rehacen", "Cambias las medidas y regeneras los tamaños sin volver a subir nada. Del original guardas todo, una copia reducida o nada."],
+  ["Fotos de móvil sin sorpresas", "Las endereza, respeta sus colores y quita la ubicación. El original no se enseña a nadie."],
+  ["Los GIF se siguen moviendo", "También en pequeño. Y donde prefieras una imagen quieta, lo dices en el JSON."],
+  ["Los colores, de regalo", "Cada subida devuelve los colores de la imagen, para el fondo de una ficha o para mientras carga."],
+  ["Con los límites que tú pongas", "Decides el máximo de peso y de píxeles. Lo que se pase o no sea una imagen se rechaza."],
+  ["Poco que mantener", "No tiene base de datos ni panel. Un JSON, unas variables y un contenedor."],
+];
+
+const install = `git clone ${repo}.git
+cd manysize/example
+cp .env.example .env`;
+const upload = `curl -H "X-API-Key: TU_CLAVE" \\
+  -F file=@foto.jpg \\
+  http://localhost:8080/images/avatar`;
+const code = `const image = await manysize.upload("avatar", file);
+
+image.sizes.small?.url; // la dirección para enseñarla
+image.colors.dominant;  // "#86b69c"`;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#fde0d2" />
+    {/* Antes de pintar, para que no parpadee. La clave es la de Starlight: los docs la compartirán. */}
+    <script is:inline>
+      let theme;
+      try { theme = localStorage.getItem("starlight-theme"); } catch {}
+      document.documentElement.dataset.theme = theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    </script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={Astro.site} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:url" content={Astro.site} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL("/og.png", Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <div class="top">
+      <header class="wrap">
+        <a class="logo" href="/" aria-label="Manysize, inicio"><Logo aria-hidden="true" /></a>
+        <nav aria-label="Principal">
+          <a class="extra" href="#como-encaja">Cómo encaja</a>
+          <a class="extra" href="#instalar">Instalar</a>
+          <a href={docs}>Docs</a>
+          <a href={repo}>GitHub</a>
+          <ThemeButton />
+        </nav>
+      </header>
+
+      <div class="wrap hero">
+        <h1>Una imagen, <br />todos sus tamaños</h1>
+        <div class="intro">
+          <p>Un servicio pequeño que recibe las imágenes de tu proyecto, crea los tamaños que necesites y las sirve. En tu servidor y de código abierto.</p>
+          <div class="actions">
+            <a class="button" href="#instalar">Instalarlo</a>
+            <a class="button quiet" href={repo}>Ver en GitHub</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <main>
+      <div class="wrap lift">
+        <Demo />
+        <p class="note">Son resultados reales: cada archivo lo ha creado Manysize a partir del original.</p>
+      </div>
+
+      <section class="wrap" id="como-encaja">
+        <h2>Tu aplicación sube una. Manysize hace el resto.</h2>
+        <Flow />
+      </section>
+
+      <section class="wrap features">
+        <h2>Lo que ya no tienes que programar</h2>
+        <ul>
+          {features.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}
+        </ul>
+      </section>
+
+      <section class="wrap install" id="instalar">
+        <div class="lead">
+          <h2>Ponlo en marcha con Docker</h2>
+          <p>El ejemplo trae su propio almacenamiento, así que no necesitas contratar nada para probarlo.</p>
+        </div>
+        <ol>
+          <li>
+            <h3>Descarga el ejemplo</h3>
+            <p>Abre el fichero <code>.env</code> e inventa las tres claves que pide.</p>
+            <Command code={install} />
+          </li>
+          <li>
+            <h3>Arráncalo</h3>
+            <p>La primera vez tarda más, porque construye la imagen.</p>
+            <Command code="docker compose up -d" />
+          </li>
+          <li>
+            <h3>Sube tu primera imagen</h3>
+            <p>Con la clave que pusiste en <code>MANYSIZE_API_KEY</code>. Te responde con la dirección de cada tamaño.</p>
+            <Command code={upload} />
+          </li>
+        </ol>
+        <div class="next">
+          <h3>Después, desde tu código</h3>
+          <p>Hay un cliente para TypeScript. Desde cualquier otro lenguaje basta una petición como la anterior. <a href={docs}>Ver todas las opciones</a></p>
+          <Command code={code} copy={false} />
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <Logo aria-hidden="true" />
+        <p>Código abierto con licencia <a href={`${repo}/blob/main/LICENSE`}>MIT</a>. Hecho con <svg class="heart" viewBox="0 0 24 24" role="img" aria-label="amor"><path d="M12 21C5 15.5 2 12 2 8a5.3 5.3 0 0 1 10-2.6A5.3 5.3 0 0 1 22 8c0 4-3 7.5-10 13Z" /></svg> por <a href="https://github.com/jrav-dev">jrav-dev</a>.</p>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .top { background: var(--hero); padding-bottom: 15rem; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.5rem; }
+  .logo { color: inherit; }
+  .logo :global(svg) { height: 2.5rem; width: auto; }
+  nav { display: flex; align-items: center; gap: clamp(1rem, 2.5vw, 2rem); }
+  nav a { color: inherit; text-decoration: none; padding-block: 0.4rem; }
+  nav a:hover { text-decoration: underline; }
+
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) 23rem; gap: 2rem 3rem; align-items: end; padding-block: clamp(2.5rem, 6vw, 5rem) 3.5rem; }
+  h1 { font-size: clamp(2.75rem, 7.4vw, 6rem); line-height: 0.96; letter-spacing: -0.045em; }
+  .intro p { line-height: 1.45; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
+  .button { padding: 0.65rem 1.2rem; border-radius: 0.8rem; background: light-dark(var(--cocoa), var(--peach)); color: light-dark(#fff, var(--cocoa)); text-decoration: none; font-weight: 500; }
+  .button:hover { background: light-dark(var(--rust), #fff); }
+  .quiet, .quiet:hover { background: none; color: inherit; box-shadow: inset 0 0 0 2px currentColor; }
+
+  .lift { margin-top: -15rem; }
+  .note { margin-top: 1rem; color: var(--muted); font-size: 1rem; }
+
+  section { padding-block: clamp(4.5rem, 10vw, 8rem) 0; }
+  section > h2 { max-width: 17em; margin-bottom: clamp(2.5rem, 5vw, 4rem); }
+
+  .features ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 2.5rem 3.5rem; }
+  .features p { margin-top: 0.4rem; color: var(--muted); }
+
+  .install { display: grid; grid-template-columns: 1fr 1.6fr; gap: 3rem 5rem; }
+  .lead h2 { margin-bottom: 1.25rem; }
+  .lead p, ol p, .next p { color: var(--muted); }
+  ol { counter-reset: step; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+  ol li { counter-increment: step; }
+  ol h3::before { content: counter(step) ". "; }
+  li p, .next p { margin: 0.35rem 0 1rem; }
+  .next { min-width: 0; grid-column: 2; padding-top: 2.5rem; border-top: 1px solid var(--line); }
+
+  footer { margin-top: clamp(5rem, 10vw, 8rem); background: var(--hero); }
+  footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; padding-block: 2.25rem; font-size: 1rem; }
+  footer .wrap > :global(svg) { height: 2.25rem; width: auto; }
+  .heart { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.16em; fill: var(--link); }
+  footer a { color: inherit; }
+
+  @media (max-width: 62rem) {
+    .hero, .install { grid-template-columns: minmax(0, 1fr); }
+    .intro { max-width: 34rem; }
+    .next { grid-column: 1; }
+  }
+  @media (max-width: 40rem) {
+    .extra { display: none; }
+    .logo :global(svg) { height: 2rem; }
+  }
+</style>

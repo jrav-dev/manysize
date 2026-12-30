@@ -1,0 +1,93 @@
+---
+// Tu aplicación → Manysize → visitantes, con el almacenamiento colgando de Manysize.
+const steps = [
+  { id: "app", title: "Tu aplicación", text: "Sube la imagen una vez y guarda las direcciones que recibe." },
+  { id: "service", title: "Manysize", text: "Crea los tamaños de tu JSON y los sirve." },
+  { id: "visitors", title: "Tus visitantes", text: "Descargan solo el tamaño que les hace falta." },
+];
+---
+
+<div class="flow">
+  {steps.map(({ id, title, text }) => (
+    <div class={`node ${id}`}>
+      <svg viewBox="0 0 160 120" aria-hidden="true">
+        {id === "app" && (
+          <>
+            <rect class="frame" x="22" y="16" width="116" height="88" rx="10" />
+            <path class="frame" d="M22 36H138" />
+            <rect x="50" y="48" width="60" height="44" rx="6" fill="var(--peach)" />
+          </>
+        )}
+        {id === "service" && (
+          <g transform="translate(24 4) scale(1.75)">
+            <rect x="4" y="4" width="56" height="56" rx="7" fill="#f6b89a" />
+            <rect x="4" y="23" width="37" height="37" rx="7" fill="#ea7446" />
+            <rect x="4" y="41" width="19" height="19" rx="6" fill="#a83c17" />
+          </g>
+        )}
+        {id === "visitors" && (
+          <>
+            <rect class="frame" x="12" y="18" width="98" height="68" rx="8" />
+            <path class="frame" d="M44 102H78M61 86V102" />
+            <rect x="24" y="30" width="74" height="44" rx="5" fill="var(--orange)" />
+            <rect class="frame" x="118" y="38" width="34" height="64" rx="8" />
+            <rect x="125" y="50" width="20" height="16" rx="3" fill="var(--rust)" />
+          </>
+        )}
+      </svg>
+      <h3>{title}</h3>
+      <p>{text}</p>
+    </div>
+  ))}
+  <div class="link one"><span>una imagen</span></div>
+  <div class="link two"><span>el tamaño justo</span></div>
+  <div class="node storage">
+    <svg viewBox="0 0 160 120" aria-hidden="true">
+      <path class="frame" d="M30 30V92C30 102 52 110 80 110S130 102 130 92V30" />
+      <ellipse class="frame" cx="80" cy="30" rx="50" ry="16" />
+      <rect x="46" y="58" width="34" height="34" rx="5" fill="var(--peach)" />
+      <rect x="86" y="68" width="24" height="24" rx="4" fill="var(--orange)" />
+      <rect x="46" y="80" width="12" height="12" rx="3" fill="var(--rust)" />
+    </svg>
+    <div>
+      <h3>Tu almacenamiento</h3>
+      <p>Aquí se guardan el original y los tamaños: en tu servidor, en Cloudflare R2, en AWS o en cualquier S3.</p>
+    </div>
+  </div>
+</div>
+
+<style>
+  .flow { display: grid; grid-template-columns: 1fr 7rem 1fr 7rem 1fr; row-gap: 0; }
+  .node { grid-row: 1; }
+  .app { grid-column: 1; } .service { grid-column: 3; } .visitors { grid-column: 5; }
+  svg { height: 7.5rem; width: 10rem; margin: 0 auto 1rem -0.5rem; }
+  .frame { fill: none; stroke: var(--text); stroke-width: 3; stroke-linecap: round; }
+  p { color: var(--muted); margin-top: 0.35rem; }
+
+  .link { grid-row: 1; align-self: start; height: 7.5rem; display: grid; align-content: center; position: relative; margin-right: 1rem; }
+  .link::before { content: ""; border-top: 3px solid var(--orange); }
+  .link::after {
+    content: ""; position: absolute; right: 1px; top: 50%; width: 0.7rem; height: 0.7rem;
+    border: solid var(--orange); border-width: 3px 3px 0 0; transform: translateY(-50%) rotate(45deg);
+  }
+  .link span { position: absolute; bottom: calc(50% + 0.6rem); left: 0; right: 0; font-size: 0.9375rem; line-height: 1.2; color: var(--muted); }
+  .one { grid-column: 2; } .two { grid-column: 4; }
+
+  .storage { grid-row: 2; grid-column: 3 / -1; margin-top: 1.25rem; padding-top: 1.25rem; position: relative; display: flex; gap: 1.5rem; align-items: center; }
+  .storage::before { content: ""; position: absolute; left: 4.5rem; top: 0; height: 1.25rem; border-left: 3px solid var(--orange); }
+  .storage svg { flex: none; margin: 0 0 0 -0.5rem; }
+
+  @media (max-width: 56rem) {
+    .flow { display: flex; flex-direction: column; }
+    .node { display: flex; flex-direction: column; margin: 0; padding: 0; }
+    .storage { align-items: start; gap: 0; }
+    .storage::before { display: none; }
+    .storage svg { margin: 0 0 0.75rem -0.5rem; }
+    svg { height: 6rem; width: 8rem; margin-bottom: 0.75rem; }
+    .app { order: 1; } .one { order: 2; } .service { order: 3; } .storage { order: 4; margin-top: 2rem; } .two { order: 5; } .visitors { order: 6; }
+    .link { height: 3.75rem; margin: 0.75rem 0; }
+    .link::before { border-top: 0; border-left: 3px solid var(--orange); height: 3.5rem; margin-left: 3.4rem; }
+    .link::after { left: calc(3.4rem - 0.28rem); right: auto; top: auto; bottom: 0.2rem; transform: rotate(135deg); }
+    .link span { white-space: nowrap; left: 4.6rem; bottom: auto; top: calc(50% - 0.6rem); }
+  }
+</style>
