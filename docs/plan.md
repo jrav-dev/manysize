@@ -51,7 +51,7 @@ Sin base de datos: todo sale del tipo y del id.
 - [x] 3. Regenerar, colores, animaciones y OpenAPI
 - [x] 4. Imagen Docker, ejemplo con Docker Compose y cliente en TypeScript
 - [x] 5. Kit de marca, licencia, README y repo en `jrav-dev`
-- [ ] 6. Web con Astro y perfil de GitHub (portada y docs hechos; falta publicar y el perfil)
+- [x] 6. Web con Astro y perfil de GitHub (manysize.vercel.app)
 - [ ] 7. Usarlo en un proyecto real
 
 La versión 1 está lista cuando un proyecto nuevo pueda usarlo con un JSON, unas variables y `docker compose up`.

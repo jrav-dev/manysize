@@ -29,7 +29,10 @@ const view = straighten({ width, height }, start.rotate);
       <p>Esto es lo que mandas con la imagen:</p>
       <pre data-json>{`{
   "rotate": 0,
-  "focus": { "x": 0.79, "y": 0.79 }
+  "focus": {
+    "x": 0.79,
+    "y": 0.79
+  }
 }`}</pre>
     </div>
     <button type="button" class="reset" data-reset>Dejarlo en el centro</button>
@@ -74,7 +77,7 @@ const view = straighten({ width, height }, start.rotate);
     const degrees = `${rotate.toLocaleString("es")}°`;
     $("[data-degrees]").textContent = degrees;
     slider.setAttribute("aria-valuetext", degrees);
-    $("[data-json]").textContent = `{\n  "rotate": ${rotate},\n  "focus": { "x": ${focus.x}, "y": ${focus.y} }\n}`;
+    $("[data-json]").textContent = `{\n  "rotate": ${rotate},\n  "focus": {\n    "x": ${focus.x},\n    "y": ${focus.y}\n  }\n}`;
     reset.disabled = focus.x === 0.5 && focus.y === 0.5 && rotate === 0;
   }
 

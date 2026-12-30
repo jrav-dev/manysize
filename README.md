@@ -11,7 +11,7 @@ Un servicio pequeño que recibe las imágenes de tu proyecto,<br>crea los tamañ
 
 **[Probarlo en tu equipo →](#probarlo)**
 
-[Qué hace](#qué-hace) · [Usarlo en tu proyecto](#usarlo-en-tu-proyecto) · [Docs](web/src/content/docs/docs/index.md) · [Cómo está hecho](#cómo-está-hecho)
+[Qué hace](#qué-hace) · [Usarlo en tu proyecto](#usarlo-en-tu-proyecto) · [Docs](https://manysize.vercel.app/docs/) · [Cómo está hecho](#cómo-está-hecho)
 
 </div>
 
