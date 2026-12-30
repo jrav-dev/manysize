@@ -5,10 +5,6 @@ description: Pon Manysize en marcha con Docker Compose, con su propio almacenami
 
 Solo necesitas [Docker](https://docs.docker.com/get-started/get-docker/). El ejemplo del repositorio trae Manysize y un almacenamiento S3 pequeño, así que no tienes que contratar nada.
 
-:::note
-La imagen de Docker aún no está publicada. De momento se construye en tu equipo a partir del repositorio, y por eso el primer arranque tarda más.
-:::
-
 ## 1. Descarga el ejemplo
 
 ```bash
@@ -59,7 +55,7 @@ docker compose logs manysize
 
 Copia los servicios `manysize` y `s3` de [example/compose.yml](https://github.com/jrav-dev/manysize/blob/main/example/compose.yml) a tu `compose.yml`, junto con el volumen `images`. Copia también `manysize.json` y las variables de `.env`.
 
-Mientras la imagen no esté publicada, `build` tiene que señalar a la carpeta donde hayas clonado Manysize.
+La imagen es `ghcr.io/jrav-dev/manysize:1`, para procesadores Intel, AMD y ARM.
 
 Desde los demás contenedores de tu proyecto, Manysize está en `http://manysize:8080`.
 

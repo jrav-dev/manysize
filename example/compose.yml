@@ -8,10 +8,6 @@
 services:
   manysize:
     image: ghcr.io/jrav-dev/manysize:1
-    # La imagen aún no está publicada: hasta entonces se construye desde aquí.
-    # Al copiarlo a tu proyecto cuando lo esté, quita estas dos líneas.
-    build: ..
-    pull_policy: build
     restart: unless-stopped
     environment:
       API_KEY: ${MANYSIZE_API_KEY:?falta en .env}

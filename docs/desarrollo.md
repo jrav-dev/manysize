@@ -29,3 +29,13 @@ docker compose up web
 Las páginas de los docs están en `web/src/content/docs/docs`. Al cambiar la configuración, la API o los errores, hay que cambiar también su página en `referencia`.
 
 La demo de girar y centrar de la portada repite en `web/src/edit.ts` las cuentas de `internal/imaging/edit.go`. Si cambian unas, hay que cambiar las otras.
+
+## Sacar una versión
+
+Cambia la versión en `internal/server/openapi.go`, súbelo a `main` y crea la etiqueta:
+
+```bash
+git tag -a v1.2.3 -m "Manysize 1.2.3" && git push origin v1.2.3
+```
+
+GitHub pasa las pruebas y publica la imagen para Intel/AMD y ARM en `ghcr.io/jrav-dev/manysize`, como `1.2.3`, `1.2`, `1` y `latest`.

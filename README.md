@@ -63,7 +63,7 @@ Solo hace falta [Docker](https://docs.docker.com/get-started/get-docker/). Desca
 docker compose up -d
 ```
 
-La primera vez tarda, porque construye la imagen. Cuando termine, sube una foto con la clave que hayas puesto en `MANYSIZE_API_KEY`:
+La primera vez descarga la imagen. Cuando termine, sube una foto con la clave que hayas puesto en `MANYSIZE_API_KEY`:
 
 ```bash
 curl -H "X-API-Key: TU_CLAVE" -F file=@foto.jpg http://localhost:8080/images/avatar
@@ -99,7 +99,7 @@ image.sizes.small?.url; // la dirección para enseñarla
 
 O desde cualquier otro lenguaje, con una petición como la de arriba. Hay ejemplos en PHP y Python en los [docs](web/src/content/docs/docs/guias/en-tu-codigo.md).
 
-> La imagen Docker y el cliente aún no están publicados: de momento se usan desde este repositorio.
+> El cliente aún no está en npm: de momento se instala desde este repositorio.
 
 ## Cómo está hecho
 

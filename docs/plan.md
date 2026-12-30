@@ -66,6 +66,5 @@ Landing y documentación en Astro, estática, en la carpeta `web/` del mismo rep
 
 ## Pendiente de decidir
 
-- Dónde publicar la web y con qué dominio.
-- Cuándo publicar la imagen en GHCR (al crear una etiqueta `v1.0.0`) y el cliente en npm.
+- Cuándo publicar el cliente en npm.
 - Un comando para regenerar todas las imágenes de una vez.

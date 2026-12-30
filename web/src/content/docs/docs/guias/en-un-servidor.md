@@ -35,6 +35,17 @@ El proxy tiene que estar en la misma red de Docker que Manysize.
 
 Copia el almacenamiento (el volumen `images` si usas el del ejemplo) y tu `manysize.json`. Manysize no guarda nada más.
 
+## Actualizar
+
+Con la etiqueta `1` recibes las mejoras de la versión 1. Para traer la última:
+
+```bash
+docker compose pull manysize
+docker compose up -d manysize
+```
+
+Si prefieres decidir tú cuándo cambia, pon la versión exacta: `ghcr.io/jrav-dev/manysize:1.0.0`.
+
 ## Caché
 
 Las imágenes salen preparadas para que navegadores y CDN las guarden un año. Si tienes una CDN delante, no hay que configurar nada en Manysize.
