@@ -34,6 +34,10 @@ const MaxDimension = 16383
 
 const minAPIKey = 16
 
+// La copia reducida del original lleva más calidad que los tamaños: al
+// regenerarlos se vuelve a comprimir.
+const originalQuality = 90
+
 var (
 	nameRe         = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 	defaultQuality = map[string]int{WebP: 80, AVIF: 60, JPEG: 85}
@@ -48,7 +52,44 @@ type Images struct {
 
 // Type es una clase de imagen (avatar, portada…) con sus tamaños.
 type Type struct {
-	Sizes map[string]Size `json:"sizes"`
+	Original OriginalPolicy  `json:"original"`
+	Sizes    map[string]Size `json:"sizes"`
+}
+
+// OriginalPolicy dice qué se guarda del fichero subido. En el JSON: true (todo,
+// lo normal), false (nada) o un objeto con el ancho de la copia, en WebP.
+type OriginalPolicy struct {
+	Discard bool
+	// Reduced: se guarda una copia de Width píxeles de ancho como mucho.
+	Reduced bool
+	Width   int
+	Quality int
+}
+
+// UnmarshalJSON admite las tres formas.
+func (p *OriginalPolicy) UnmarshalJSON(data []byte) error {
+	switch string(data) {
+	case "true":
+		*p = OriginalPolicy{}
+		return nil
+	case "false":
+		*p = OriginalPolicy{Discard: true}
+		return nil
+	}
+	if data[0] != '{' {
+		return errors.New("original: debe ser true, false o un objeto con width")
+	}
+	var reduced struct {
+		Width   int `json:"width"`
+		Quality int `json:"quality"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&reduced); err != nil {
+		return fmt.Errorf("original: %w", err)
+	}
+	*p = OriginalPolicy{Reduced: true, Width: reduced.Width, Quality: reduced.Quality}
+	return nil
 }
 
 // Size es una de las versiones que se generan. Width es el ancho máximo: una
@@ -127,6 +168,7 @@ func ParseImages(data []byte) (*Images, error) {
 		if len(t.Sizes) == 0 {
 			fail("%s.sizes: hace falta al menos un tamaño", at)
 		}
+		widest := 0
 		for _, sizeName := range slices.Sorted(maps.Keys(t.Sizes)) {
 			s := t.Sizes[sizeName]
 			at := at + ".sizes." + sizeName
@@ -155,6 +197,23 @@ func ParseImages(data []byte) (*Images, error) {
 				fail("%s.quality: debe estar entre 1 y 100, no %d", at, s.Quality)
 			}
 			t.Sizes[sizeName] = s
+			widest = max(widest, s.Width)
+		}
+		if t.Original.Reduced {
+			at := at + ".original"
+			switch {
+			case t.Original.Width < 1 || t.Original.Width > MaxDimension:
+				fail("%s.width: debe estar entre 1 y %d, no %d", at, MaxDimension, t.Original.Width)
+			case t.Original.Width < widest:
+				fail("%s.width: debe ser al menos %d, como el tamaño más ancho, no %d", at, widest, t.Original.Width)
+			}
+			if t.Original.Quality == 0 {
+				t.Original.Quality = originalQuality
+			}
+			if t.Original.Quality < 1 || t.Original.Quality > 100 {
+				fail("%s.quality: debe estar entre 1 y 100, no %d", at, t.Original.Quality)
+			}
+			cfg.Types[typeName] = t
 		}
 	}
 

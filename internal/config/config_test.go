@@ -30,6 +30,23 @@ func TestParseImagesDefaults(t *testing.T) {
 	}
 }
 
+func TestParseImagesOriginal(t *testing.T) {
+	for value, want := range map[string]OriginalPolicy{
+		``:                                       {},
+		`"original":true,`:                       {},
+		`"original":false,`:                      {Discard: true},
+		`"original":{"width":100},`:              {Reduced: true, Width: 100, Quality: 90},
+		`"original":{"width":200,"quality":75},`: {Reduced: true, Width: 200, Quality: 75},
+	} {
+		cfg, err := ParseImages([]byte(`{"types":{"a":{` + value + `"sizes":{"s":{"width":100}}}}}`))
+		if err != nil {
+			t.Errorf("%s: %v", value, err)
+		} else if got := cfg.Types["a"].Original; got != want {
+			t.Errorf("%s = %+v, se esperaba %+v", value, got, want)
+		}
+	}
+}
+
 func TestParseImagesErrors(t *testing.T) {
 	size := func(s string) string { return `{"types":{"a":{"sizes":{"s":` + s + `}}}}` }
 	tests := map[string]struct{ json, want string }{
@@ -47,6 +64,12 @@ func TestParseImagesErrors(t *testing.T) {
 		"calidad":              {size(`{"width":1,"quality":101}`), "types.a.sizes.s.quality"},
 		"calidad en png":       {size(`{"width":1,"format":"png","quality":5}`), "png no tiene calidad"},
 		"peso":                 {`{"maxUploadMb":0,"types":{"a":{"sizes":{"s":{"width":1}}}}}`, "maxUploadMb"},
+		"original raro":        {`{"types":{"a":{"original":"no","sizes":{"s":{"width":100}}}}}`, "original: debe ser"},
+		"original nulo":        {`{"types":{"a":{"original":null,"sizes":{"s":{"width":100}}}}}`, "original: debe ser"},
+		"original con errata":  {`{"types":{"a":{"original":{"widht":200},"sizes":{"s":{"width":100}}}}}`, "widht"},
+		"original sin ancho":   {`{"types":{"a":{"original":{},"sizes":{"s":{"width":100}}}}}`, "types.a.original.width"},
+		"original estrecho":    {`{"types":{"a":{"original":{"width":99},"sizes":{"s":{"width":100}}}}}`, "al menos 100"},
+		"calidad del original": {`{"types":{"a":{"original":{"width":200,"quality":101},"sizes":{"s":{"width":100}}}}}`, "types.a.original.quality"},
 		"píxeles":              {`{"maxMegapixels":-1,"types":{"a":{"sizes":{"s":{"width":1}}}}}`, "maxMegapixels"},
 	}
 	for name, tt := range tests {

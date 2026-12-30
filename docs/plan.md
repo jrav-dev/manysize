@@ -33,7 +33,7 @@ Sin base de datos: todo sale del tipo y del id.
 
 ## Decisiones
 
-- El original se guarda en privado, para poder rehacer cualquier tamaño.
+- El original se guarda en privado, para poder rehacer cualquier tamaño. Para ahorrar espacio, cada tipo puede guardar una copia reducida o nada.
 - Claves uniformes: `{tipo}/{id}/{tamaño}.webp`.
 - Los tipos están en la configuración; uno desconocido da error.
 - Las direcciones llevan la versión del contenido (`?v=`), para que al regenerar no se vea la imagen antigua.

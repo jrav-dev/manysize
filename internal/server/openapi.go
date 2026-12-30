@@ -87,11 +87,12 @@ func openAPI(cfg *config.Images, publicURL string) object {
 			"/images/{type}/{id}/regenerate": object{"post": object{
 				"operationId": "regenerateImage",
 				"summary":     "Rehace los tamaños con la configuración actual",
-				"description": "Parte del original y borra los tamaños que ya no estén en la configuración. Conviene guardar las direcciones nuevas: su versión cambia si cambia la imagen.",
+				"description": "Parte del original guardado y borra los tamaños que ya no estén en la configuración. Si ahora se pide una copia reducida del original, o ninguna, también lo aplica. Conviene guardar las direcciones nuevas: su versión cambia si cambia la imagen.",
 				"security":    withKey,
 				"parameters":  []object{typeParam, idParam},
 				"responses": object{
 					"200": image, "401": unauthorized, "404": notFound,
+					"409": errorBody("No se guardó su original: hay que volver a subirla. `no_original`"),
 					"415": errorBody("El original ya no es de un formato admitido. `unsupported_format`"),
 					"422": errorBody("No se puede procesar. `corrupt_image`, `too_many_pixels`"),
 					"502": storageFailed,
@@ -130,8 +131,8 @@ func openAPI(cfg *config.Images, publicURL string) object {
 				"Image": strict(object{
 					"id":       object{"type": "string", "pattern": idRe.String()},
 					"type":     object{"type": "string", "enum": typeNames},
-					"width":    positive("Ancho del original, tal y como se ve."),
-					"height":   positive("Alto del original, tal y como se ve."),
+					"width":    positive("Ancho de la imagen subida, tal y como se ve. Al regenerar, el del original guardado, que puede ser una copia reducida."),
+					"height":   positive("Alto, igual que `width`."),
 					"animated": object{"type": "boolean"},
 					"colors":   ref("Colors"),
 					"sizes":    object{"type": "object", "additionalProperties": ref("Size")},

@@ -117,7 +117,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, ok := s.process(w, r, data, typ)
+	res, ok := s.process(w, r, data, typ, false)
 	if !ok {
 		return
 	}
@@ -125,8 +125,11 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 	id := newID()
 	var err error
 	// Si algo falla a medias se borra todo, también lo que se estaba guardando.
-	saved := []string{objectKey(typeName, id, config.Original, "")}
-	err = s.store.Put(r.Context(), saved[0], res.info.ContentType, data)
+	var saved []string
+	if !typ.Original.Discard {
+		saved = append(saved, objectKey(typeName, id, config.Original, ""))
+		err = s.store.Put(r.Context(), saved[0], res.original.contentType, res.original.data)
+	}
 	if err == nil {
 		var keys []string
 		keys, err = s.saveSizes(r.Context(), typeName, id, typ, res.outputs)
@@ -140,8 +143,9 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, s.response(typeName, id, typ, res))
 }
 
-// regenerate rehace los tamaños a partir del original, con la configuración de
-// ahora, y borra los que ya no están en ella.
+// regenerate rehace los tamaños a partir del original guardado, con la
+// configuración de ahora, y borra lo que ya no está en ella. Si ahora se pide
+// una copia reducida del original, o ninguna, también lo aplica.
 func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
 	typeName, id := r.PathValue("type"), r.PathValue("id")
 	typ, ok := s.cfg.Types[typeName]
@@ -149,10 +153,19 @@ func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
 		notFound(w)
 		return
 	}
+	prefix := typeName + "/" + id + "/"
 	original := objectKey(typeName, id, config.Original, "")
 	obj, err := s.store.Get(r.Context(), original)
 	if errors.Is(err, storage.ErrNotFound) {
-		notFound(w)
+		stored, err := s.store.List(r.Context(), prefix)
+		switch {
+		case err != nil:
+			s.storageError(w, r, err)
+		case len(stored) == 0:
+			notFound(w)
+		default:
+			writeError(w, http.StatusConflict, "no_original", "De esta imagen no se guardó el original. Para cambiar sus tamaños hay que volver a subirla.")
+		}
 		return
 	}
 	if err != nil {
@@ -166,7 +179,7 @@ func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, ok := s.process(w, r, data, typ)
+	res, ok := s.process(w, r, data, typ, true)
 	if !ok {
 		return
 	}
@@ -177,7 +190,7 @@ func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
 		s.storageError(w, r, err)
 		return
 	}
-	stored, err := s.store.List(r.Context(), typeName+"/"+id+"/")
+	stored, err := s.store.List(r.Context(), prefix)
 	if err != nil {
 		s.storageError(w, r, err)
 		return
@@ -185,7 +198,7 @@ func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
 	// Alguien puede haberla borrado mientras tanto: entonces no queda nada.
 	deleted := !slices.Contains(stored, original)
 	for _, key := range stored {
-		if !deleted && (key == original || slices.Contains(keep, key)) {
+		if key == original || !deleted && slices.Contains(keep, key) {
 			continue
 		}
 		if err := s.store.Delete(r.Context(), key); err != nil {
@@ -195,6 +208,27 @@ func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
 	}
 	if deleted {
 		notFound(w)
+		return
+	}
+
+	// El original, lo último: si algo falla antes, se puede repetir.
+	switch {
+	case typ.Original.Discard:
+		err = s.store.Delete(r.Context(), original)
+	case res.original.changed:
+		err = s.store.Put(r.Context(), original, res.original.contentType, res.original.data)
+		if err == nil {
+			stored, err = s.store.List(r.Context(), prefix)
+		}
+		// Si la han borrado justo ahora, la copia no puede quedarse suelta.
+		if err == nil && !slices.ContainsFunc(stored, func(key string) bool { return key != original }) {
+			s.cleanUp(r.Context(), []string{original})
+			notFound(w)
+			return
+		}
+	}
+	if err != nil {
+		s.storageError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, s.response(typeName, id, typ, res))
@@ -284,11 +318,40 @@ type result struct {
 	info    imaging.Info
 	colors  imaging.Colors
 	outputs map[string]imaging.Output
+	// original es lo que se guarda del fichero, si se guarda.
+	original original
+}
+
+type original struct {
+	data        []byte
+	contentType string
+	// changed: no es el fichero que llegó, sino una copia reducida.
+	changed bool
+}
+
+// keepOriginal prepara lo que se guarda del fichero. Con stored, el fichero es
+// el que ya estaba guardado.
+func keepOriginal(data []byte, info imaging.Info, policy config.OriginalPolicy, stored bool) (original, error) {
+	same := original{data: data, contentType: info.ContentType}
+	fits := info.Width <= policy.Width
+	// Una copia ya hecha no se toca: perdería calidad cada vez que se regenera.
+	if !policy.Reduced || stored && fits && info.ContentType == contentTypes[config.WebP] {
+		return same, nil
+	}
+	out, err := imaging.Resize(data, config.Size{Width: policy.Width, Format: config.WebP, Quality: policy.Quality})
+	if err != nil {
+		return original{}, err
+	}
+	// Si ya era pequeño y la copia no pesa menos, mejor el de verdad.
+	if fits && len(data) <= len(out.Data) {
+		return same, nil
+	}
+	return original{data: out.Data, contentType: contentTypes[config.WebP], changed: true}, nil
 }
 
 // process espera una plaza libre y trabaja la imagen. Si no puede, ya ha
-// respondido con el error.
-func (s *server) process(w http.ResponseWriter, r *http.Request, data []byte, typ config.Type) (result, bool) {
+// respondido con el error. Con stored, data es el original que ya estaba guardado.
+func (s *server) process(w http.ResponseWriter, r *http.Request, data []byte, typ config.Type, stored bool) (result, bool) {
 	select {
 	case s.slots <- struct{}{}:
 	case <-r.Context().Done():
@@ -306,6 +369,9 @@ func (s *server) process(w http.ResponseWriter, r *http.Request, data []byte, ty
 			break
 		}
 		res.outputs[name], err = imaging.Resize(data, size)
+	}
+	if err == nil && !typ.Original.Discard {
+		res.original, err = keepOriginal(data, res.info, typ.Original, stored)
 	}
 	if err != nil {
 		s.imageError(w, r, err)

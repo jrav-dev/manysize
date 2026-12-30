@@ -112,6 +112,9 @@ func TestResponsesMatchSpec(t *testing.T) {
 	check(api, 404, "DELETE", path, nil, "X-API-Key", apiKey)
 	check(api, 404, "GET", path+"/small", nil)
 	check(api, 404, "POST", path+"/regenerate", nil, "X-API-Key", apiKey)
+	noOriginal := newAPIWith(t, store, `{"types":{"cover":{"original":false,"sizes":{"small":{"width":30}}}}}`)
+	path = "/images/cover/" + body(t, send(noOriginal, 201, "cover", photo)).ID
+	check(noOriginal, 409, "POST", path+"/regenerate", nil, "X-API-Key", apiKey)
 	check(api, 200, "GET", "/health", nil)
 	check(api, 200, "GET", "/openapi.json", nil)
 }

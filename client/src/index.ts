@@ -22,7 +22,7 @@ export interface ImageColors {
 export interface Image {
   id: string;
   type: string;
-  /** Medidas del original. */
+  /** Medidas de la imagen subida. Al regenerar, las del original guardado, que puede ser una copia reducida. */
   width: number;
   height: number;
   animated: boolean;
@@ -88,7 +88,8 @@ export class Manysize {
 
   /**
    * Rehace los tamaños con la configuración actual de Manysize. Si guardas las
-   * direcciones, cámbialas por las que devuelve.
+   * direcciones, cámbialas por las que devuelve. Si no se guardó el original,
+   * falla con `no_original`.
    */
   async regenerate(type: string, id: string, options?: RequestOptions): Promise<Image> {
     return this.#image(await this.#request("POST", [type, id, "regenerate"], options));

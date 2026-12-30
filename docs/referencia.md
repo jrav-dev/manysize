@@ -13,7 +13,7 @@ Todo lo que se puede configurar y llamar. Para empezar, mejor el [README](../REA
 | `GET /health` | — | Responde si el servicio está en marcha |
 | `GET /openapi.json` | — | La API completa en OpenAPI, con tus tipos y tamaños |
 
-La clave va en la cabecera `X-API-Key`. Admite JPEG, PNG, WebP, GIF y AVIF. El original se guarda, pero no se sirve.
+La clave va en la cabecera `X-API-Key`. Admite JPEG, PNG, WebP, GIF y AVIF. El original nunca se sirve; [qué se guarda de él](#el-original) lo decides tú.
 
 **Direcciones.** Las que devuelve llevan una versión (`?v=…`) y los navegadores las guardan un año. Sin ella también funcionan, pero se guardan solo una hora.
 
@@ -29,12 +29,35 @@ En un JSON; hay un ejemplo en [dev/config.json](../dev/config.json).
 |---|---|---|
 | `maxUploadMb` | 10 | Peso máximo |
 | `maxMegapixels` | 50 | Píxeles máximos, sumando todos los fotogramas |
+| `types.*.original` | `true` | Qué se guarda de lo que subes: [más abajo](#el-original) |
 | `types.*.sizes.*.width` | obligatorio | Ancho máximo; nunca agranda |
 | `types.*.sizes.*.format` | `webp` | `webp`, `avif`, `jpeg` o `png` |
 | `types.*.sizes.*.quality` | webp 80, avif 60, jpeg 85 | De 1 a 100; `png` no tiene |
 | `types.*.sizes.*.still` | `false` | `true` para quedarse con el primer fotograma |
 
 Al cambiar los tamaños, las imágenes ya subidas siguen como estaban hasta que se regeneran, una a una. Las direcciones cambian con la imagen, así que conviene guardar las nuevas. Si un tamaño cambia de formato, da 404 hasta entonces.
+
+### El original
+
+Se guarda en el mismo almacenamiento que los tamaños, y sirve para rehacerlos si cambias las medidas. Se elige para cada tipo:
+
+| `original` | Qué se guarda | Si luego cambias las medidas |
+|---|---|---|
+| `true` | El fichero tal cual | Se rehacen con la mejor calidad |
+| `{ "width": 2000 }` | Una copia en WebP, de ese ancho como mucho | Se rehacen, hasta ese ancho |
+| `false` | Nada | Hay que volver a subir la imagen |
+
+```json
+"cover": {
+  "original": { "width": 2000 },
+  "sizes": { "small": { "width": 240 }, "large": { "width": 1200 } }
+}
+```
+
+- La copia tiene que ser al menos tan ancha como el tamaño más ancho. Su calidad es 90; se cambia con `quality`.
+- Si lo que subes ya cabe y pesa menos que la copia, se guarda tal cual.
+- Las imágenes que ya tenías cambian al regenerarlas. **No hay vuelta atrás**: el original entero se sustituye por la copia o se borra.
+- Sin original, regenerar responde 409 con el código `no_original`.
 
 ## Variables de entorno
 

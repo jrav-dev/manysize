@@ -28,13 +28,13 @@ Si tu aplicación tiene fotos de perfil, portadas o galerías, cada una hace fal
 <td width="50%" valign="top">
 
 **Los tamaños los decides tú**<br>
-Los escribes en un fichero: avatar a 80 y 400 px, portada a 600… Si luego cambian, se rehacen desde el original.
+Los escribes en un fichero: avatar a 80 y 400 px, portada a 600… Si luego cambian, se rehacen sin volver a subir nada.
 
 **Páginas más ligeras**<br>
 Guarda en WebP o AVIF, que pesan menos. La de arriba pasa de 80 KB a 13 KB, y a 2 KB en pequeño.
 
 **Fotos de móvil sin sorpresas**<br>
-Las endereza, conserva sus colores y quita la ubicación de las que se ven. El original queda guardado y no se enseña.
+Las endereza, conserva sus colores y quita la ubicación de las que se ven. El original no se enseña a nadie, y tú decides si se guarda entero, reducido o nada.
 
 </td>
 <td width="50%" valign="top">
