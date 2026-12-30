@@ -9,7 +9,7 @@ Manysize guarda las imágenes en un almacenamiento compatible con **S3**, el sis
 
 Es lo que trae el [ejemplo](/docs/empezar/instalacion/): [VersityGW](https://github.com/versity/versitygw), un S3 pequeño y de código abierto que guarda en un volumen de Docker. No hay que configurar nada más.
 
-Las imágenes están en el volumen `images`. **Inclúyelo en tus copias de seguridad.**
+Las imágenes están en el volumen `images`. **Inclúyelo en tus copias de seguridad**, [con estos comandos](/docs/guias/en-un-servidor/#3-copias-de-seguridad): una copia normal pierde los retoques.
 
 :::note
 Los pasos de Cloudflare R2 y AWS siguen su documentación, pero aún no se han probado con cuentas reales. Si algo falla, [cuéntalo en GitHub](https://github.com/jrav-dev/manysize/issues).

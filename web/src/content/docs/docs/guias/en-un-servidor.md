@@ -33,7 +33,29 @@ El proxy tiene que estar en la misma red de Docker que Manysize.
 
 ## 3. Copias de seguridad
 
-Copia el almacenamiento (el volumen `images` si usas el del ejemplo) y tu `manysize.json`. Manysize no guarda nada más.
+Copia el almacenamiento y tu `manysize.json`. Manysize no guarda nada más.
+
+Si usas el almacenamiento del ejemplo, las imágenes están en el volumen `images`. Para copiarlo, desde la carpeta de tu `compose.yml`:
+
+```bash
+docker run --rm --volumes-from "$(docker compose ps -aq s3)" -v "$PWD":/backup debian:stable-slim \
+  tar --xattrs --xattrs-include='user.*' -czf /backup/images.tar.gz -C /data .
+```
+
+Guarda `images.tar.gz` fuera del servidor.
+
+:::caution
+No quites las opciones `--xattrs`. Los giros, recortes y centrados de cada imagen se guardan en atributos del archivo, y una copia normal los pierde sin avisar: las imágenes se ven igual, pero al regenerarlas vuelven a salir sin retocar. Con `rsync`, usa `-X`.
+:::
+
+Para recuperar la copia en un servidor nuevo, con tu `compose.yml`, tu `.env`, tu `manysize.json` y `images.tar.gz` en la misma carpeta:
+
+```bash
+docker compose up --no-start
+docker run --rm --volumes-from "$(docker compose ps -aq s3)" -v "$PWD":/backup debian:stable-slim \
+  tar --xattrs --xattrs-include='user.*' -xzf /backup/images.tar.gz -C /data
+docker compose up -d
+```
 
 ## Actualizar
 
