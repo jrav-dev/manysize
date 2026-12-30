@@ -1,0 +1,41 @@
+---
+const src = "/demo/photo/2000.webp";
+---
+
+<div class="demo" data-editor>
+  <manysize-editor src={src} previews="En el ordenador 1920x480, En el móvil 800x800">
+    <img src={src} alt="Una barca en un lago al amanecer, con montañas al fondo" loading="lazy" />
+  </manysize-editor>
+  <div class="sent">
+    <p>Esto es lo que mandas con la imagen:</p>
+    <pre data-json>{`{
+  "focus": { "x": 0.79, "y": 0.79 }
+}`}</pre>
+  </div>
+</div>
+
+<script>
+  import "manysize/editor";
+
+  const root = document.querySelector<HTMLElement>("[data-editor]")!;
+  const editor = root.querySelector("manysize-editor")!;
+  const json = root.querySelector("[data-json]")!;
+
+  // Un retoque por línea, para que no baile al mover.
+  const show = (edit: object) => {
+    const lines = Object.entries(edit).map(([name, value]) => `  "${name}": ${JSON.stringify(value).replace(/([:,{])(?=["\d-])/g, "$1 ").replace("}", " }")}`);
+    json.textContent = lines.length ? `{\n${lines.join(",\n")}\n}` : "{}";
+  };
+  editor.addEventListener("change", () => show(editor.edit));
+  // En la barca: un recorte centrado la perdería.
+  editor.edit = { focus: { x: 0.79, y: 0.79 } };
+</script>
+
+<style>
+  .demo { display: grid; gap: 1.75rem; }
+  manysize-editor { display: block; --manysize-radius: 0.9rem; --manysize-stage-height: 34rem; }
+  manysize-editor > img { width: 100%; height: auto; border-radius: 0.9rem; }
+  .sent p { color: var(--muted); }
+  /* Sitio para los tres retoques a la vez. */
+  pre { margin-top: 0.6rem; padding: 1rem 1.25rem; min-height: 10.75rem; border-radius: 0.9rem; background: var(--panel); color: #fbe9df; line-height: 1.75; white-space: pre-wrap; }
+</style>

@@ -1,4 +1,7 @@
 {
   "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "paths": { "manysize/editor": ["../client/src/editor.ts"] }
+  },
   "include": [".astro/types.d.ts", "src"]
 }

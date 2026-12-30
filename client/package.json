@@ -20,7 +20,7 @@
       "default": "./dist/editor.js"
     }
   },
-  "sideEffects": ["./dist/editor.js"],
+  "sideEffects": ["./dist/editor.js", "./src/editor.ts"],
   "files": ["dist"],
   "engines": { "node": ">=20.3" },
   "scripts": {

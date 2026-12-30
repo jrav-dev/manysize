@@ -5,6 +5,8 @@ export default defineConfig({
   site: "https://manysize.vercel.app",
   trailingSlash: "ignore",
   devToolbar: { enabled: false },
+  // El editor de la portada está en ../client.
+  vite: { server: { fs: { allow: [".", "../client"] } } },
   integrations: [
     starlight({
       title: "Manysize",

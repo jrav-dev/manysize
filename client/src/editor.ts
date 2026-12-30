@@ -97,6 +97,7 @@ export class ManysizeEditor extends Base {
   /** La imagen se eligió aquí, y no desde la aplicación. */
   #picked = false;
   #load = 0;
+  #loading = false;
 
   constructor() {
     super();
@@ -213,11 +214,13 @@ export class ManysizeEditor extends Base {
     this.#state = untouched;
     this.#pending = kept;
     this.#problem(false);
+    this.#loading = source !== null;
     if (source === null) {
       // Vue y otros ponen `file` a null al principio: los retoques aún pueden estar esperando.
       if (had) this.#pending = null;
       return this.#draw();
     }
+    if (!had) this.#draw();
     const src = source instanceof Blob ? (this.#url = URL.createObjectURL(source)) : source;
     const image = this.#$<HTMLImageElement>(".picture img");
     const loaded = await new Promise<boolean>((resolve) => {
@@ -226,6 +229,7 @@ export class ManysizeEditor extends Base {
       image.src = src;
     });
     if (load !== this.#load) return;
+    this.#loading = false;
     if (!loaded) {
       this.#problem(true);
       this.#draw();
@@ -285,6 +289,7 @@ export class ManysizeEditor extends Base {
   #draw() {
     const image = this.#image;
     this.#$(".empty").hidden = image !== null;
+    this.#$(".empty").classList.toggle("loading", this.#loading);
     this.#$(".editor").hidden = image === null;
     this.#$<HTMLInputElement>("input[type=file]").accept = this.getAttribute("accept") ?? accept;
     this.#submit();

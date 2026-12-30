@@ -34,6 +34,8 @@ export const editorStyle = `${theme}
   border: 2px dashed var(--line); border-radius: var(--radius); color: var(--muted);
 }
 .empty.over { border-color: var(--accent); background: var(--stage); }
+.empty.loading { border-color: transparent; }
+.empty.loading > * { visibility: hidden; }
 .empty .button { color: var(--text); }
 .error { margin: 0; max-width: 34ch; }
 .editor { display: grid; gap: 1.25rem; }

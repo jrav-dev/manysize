@@ -28,7 +28,7 @@ docker compose up web
 
 Las páginas de los docs están en `web/src/content/docs/docs`. Al cambiar la configuración, la API o los errores, hay que cambiar también su página en `referencia`.
 
-La demo de girar y centrar de la portada repite en `web/src/edit.ts` las cuentas de `internal/imaging/edit.go`. Lo mismo hace el editor del cliente en `client/src/geometry.ts`. Si cambian unas, hay que cambiar las otras.
+El editor del cliente repite en `client/src/geometry.ts` las cuentas de `internal/imaging/edit.go`. Si cambian unas, hay que cambiar las otras. La portada usa ese mismo editor, directamente desde `client/src`.
 
 ## Sacar una versión
 

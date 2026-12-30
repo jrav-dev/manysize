@@ -52,7 +52,7 @@ Sin base de datos: todo sale del tipo y del id.
 - [x] 4. Imagen Docker, ejemplo con Docker Compose y cliente en TypeScript
 - [x] 5. Kit de marca, licencia, README y repo en `jrav-dev`
 - [x] 6. Web con Astro y perfil de GitHub (manysize.vercel.app)
-- [ ] 7. Editor de imágenes en el cliente, `manysize/editor` (hecho; falta usarlo en la portada y publicar en npm)
+- [ ] 7. Editor de imágenes en el cliente, `manysize/editor` (hecho y en la portada; falta publicar en npm)
 - [ ] 8. Usarlo en un proyecto real
 
 La versión 1 está lista cuando un proyecto nuevo pueda usarlo con un JSON, unas variables y `docker compose up`.

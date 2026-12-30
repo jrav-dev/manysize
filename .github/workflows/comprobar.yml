@@ -34,3 +34,5 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      - name: El editor va en la portada compilada
+        run: grep -q "manysize-editor" dist/_astro/*.js
