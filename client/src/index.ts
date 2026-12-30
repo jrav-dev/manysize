@@ -31,6 +31,22 @@ export interface Image {
   sizes: Record<string, ImageSize>;
 }
 
+/**
+ * Retoques. Primero se gira y después se recorta. Las medidas van de 0 a 1, no
+ * en píxeles. El original no cambia.
+ */
+export interface Edit {
+  /**
+   * Grados, en el sentido de las agujas del reloj. Sin `crop`, se recorta lo
+   * justo para que no queden esquinas vacías.
+   */
+  rotate?: number;
+  /** La parte que se queda, medida sobre la imagen ya girada. */
+  crop?: { x: number; y: number; width: number; height: number };
+  /** El punto que no se debe perder en los tamaños que recortan. Por defecto, el centro. */
+  focus?: { x: number; y: number };
+}
+
 export interface ManysizeOptions {
   /** Dirección de Manysize desde tu servidor, por ejemplo `http://manysize:8080`. */
   url: string;
@@ -42,6 +58,15 @@ export interface ManysizeOptions {
 export interface RequestOptions {
   /** Para cancelar la petición. */
   signal?: AbortSignal;
+}
+
+export interface UploadOptions extends RequestOptions {
+  edit?: Edit;
+}
+
+export interface RegenerateOptions extends RequestOptions {
+  /** Sustituye a los retoques que tenía; `{}` los quita. Si no se pasa, se mantienen. */
+  edit?: Edit;
 }
 
 /** Manysize ha respondido con un error. */
@@ -80,8 +105,9 @@ export class Manysize {
   }
 
   /** Sube una imagen y crea sus tamaños. */
-  async upload(type: string, file: Blob | Uint8Array<ArrayBuffer> | ArrayBuffer, options?: RequestOptions): Promise<Image> {
+  async upload(type: string, file: Blob | Uint8Array<ArrayBuffer> | ArrayBuffer, options?: UploadOptions): Promise<Image> {
     const form = new FormData();
+    if (options?.edit) form.set("edit", JSON.stringify(options.edit));
     form.set("file", file instanceof Blob ? file : new Blob([file]), "file");
     return this.#image(await this.#request("POST", [type], options, form));
   }
@@ -91,8 +117,8 @@ export class Manysize {
    * direcciones, cámbialas por las que devuelve. Si no se guardó el original,
    * falla con `no_original`.
    */
-  async regenerate(type: string, id: string, options?: RequestOptions): Promise<Image> {
-    return this.#image(await this.#request("POST", [type, id, "regenerate"], options));
+  async regenerate(type: string, id: string, options?: RegenerateOptions): Promise<Image> {
+    return this.#image(await this.#request("POST", [type, id, "regenerate"], options, options?.edit && JSON.stringify(options.edit)));
   }
 
   /** Borra una imagen con todos sus tamaños. Si no existe, falla con `not_found`. */
@@ -100,7 +126,7 @@ export class Manysize {
     await this.#request("DELETE", [type, id], options);
   }
 
-  async #request(method: string, path: string[], options?: RequestOptions, body?: FormData): Promise<Response> {
+  async #request(method: string, path: string[], options?: RequestOptions, body?: FormData | string): Promise<Response> {
     // Con una parte vacía, «.» o «..», la petición acabaría en otra ruta.
     if (path.some((part) => /^\.{0,2}$/.test(part))) {
       throw new TypeError("Manysize: el tipo o el id no son válidos");
@@ -108,7 +134,10 @@ export class Manysize {
     const timeout = AbortSignal.timeout(this.#timeoutMs);
     const response = await fetch(`${this.#url}/images/${path.map(encodeURIComponent).join("/")}`, {
       method,
-      headers: { "X-API-Key": this.#apiKey },
+      headers: {
+        "X-API-Key": this.#apiKey,
+        ...(typeof body === "string" && { "Content-Type": "application/json" }),
+      },
       // La clave no debe seguir una redirección hasta otro sitio.
       redirect: "error",
       signal: options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout,

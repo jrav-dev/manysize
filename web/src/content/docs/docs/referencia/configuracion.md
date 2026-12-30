@@ -35,17 +35,21 @@ El JSON se lee al arrancar. Si hay algo mal, Manysize no arranca y enseña todos
 |---|---|---|
 | `sizes` | obligatorio | Los tamaños. Al menos uno |
 | `original` | `true` | [Qué se guarda del original](/docs/guias/el-original/): `true`, `false` o un objeto |
-| `original.width` | obligatorio en el objeto | Ancho máximo de la copia. Al menos el del tamaño más ancho |
+| `original.width` | obligatorio en el objeto | Ancho de la copia. Al menos el del tamaño más ancho |
 | `original.quality` | `90` | Calidad de la copia, de 1 a 100 |
 
 ## Cada tamaño
 
 | Campo | Por defecto | |
 |---|---|---|
-| `width` | obligatorio | Ancho máximo en píxeles, de 1 a 16383. Nunca agranda |
+| `width` | sin límite | Ancho máximo en píxeles, de 1 a 16383 |
+| `height` | sin límite | Alto máximo en píxeles, de 1 a 16383 |
+| `crop` | `false` | `true` para [recortar](/docs/guias/elegir-tamanos/#recortar-a-una-proporción) a la proporción de `width` y `height`. Necesita los dos |
 | `format` | `webp` | `webp`, `avif`, `jpeg` o `png` |
 | `quality` | `webp` 80, `avif` 60, `jpeg` 85 | De 1 a 100. `png` no tiene |
 | `still` | `false` | `true` para quedarse con el primer fotograma de las animaciones |
+
+Hace falta `width`, `height` o los dos. Una imagen más pequeña nunca se agranda.
 
 ## Nombres
 

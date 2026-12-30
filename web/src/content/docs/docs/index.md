@@ -22,7 +22,7 @@ Se instala con Docker, junto a tu aplicación o en otro servidor. No tiene base 
 ## Cuándo no
 
 - **Necesitas medidas distintas en cada petición.** Aquí los tamaños se deciden antes; no se piden en la dirección.
-- **Necesitas recortar o poner marcas de agua.** Manysize reduce la imagen entera y mantiene sus proporciones.
+- **Necesitas filtros, textos o marcas de agua.** Manysize reduce, [gira y recorta](/docs/guias/girar-y-recortar/), nada más.
 - **Quieres guardar vídeos o documentos.** Solo admite JPEG, PNG, WebP, GIF y AVIF.
 
 ## Por dónde seguir

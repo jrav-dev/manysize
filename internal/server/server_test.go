@@ -288,11 +288,11 @@ type flaky struct {
 	calls, failAt int
 }
 
-func (f *flaky) Put(ctx context.Context, key, contentType string, data []byte) error {
+func (f *flaky) Put(ctx context.Context, key, contentType string, data []byte, meta map[string]string) error {
 	if f.calls++; f.calls >= f.failAt {
 		return errors.New("disco lleno en 10.0.0.7")
 	}
-	return f.Storage.Put(ctx, key, contentType, data)
+	return f.Storage.Put(ctx, key, contentType, data, meta)
 }
 
 func TestFailedUploadLeavesNothing(t *testing.T) {
@@ -405,14 +405,14 @@ type vanishing struct {
 	once sync.Once
 }
 
-func (v *vanishing) Put(ctx context.Context, key, contentType string, data []byte) error {
+func (v *vanishing) Put(ctx context.Context, key, contentType string, data []byte, meta map[string]string) error {
 	v.once.Do(func() {
 		stored, _ := v.List(ctx, "")
 		for _, k := range stored {
 			_ = v.Delete(ctx, k)
 		}
 	})
-	return v.Storage.Put(ctx, key, contentType, data)
+	return v.Storage.Put(ctx, key, contentType, data, meta)
 }
 
 func TestDeletedWhileRegenerating(t *testing.T) {

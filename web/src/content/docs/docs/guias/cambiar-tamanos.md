@@ -21,7 +21,7 @@ Al cambiar `manysize.json`, los tamaños nuevos se usan en las siguientes subida
 
 3. Guarda las direcciones que devuelve. Cambian cuando cambia la imagen, para que los navegadores no sigan enseñando la antigua.
 
-La respuesta es igual que la de la subida. Los tamaños que ya no están en la configuración se borran.
+La respuesta es igual que la de la subida. Los tamaños que ya no están en la configuración se borran, y los [retoques](/docs/guias/girar-y-recortar/) de cada imagen se mantienen.
 
 ## Todas a la vez
 
@@ -42,7 +42,7 @@ Entre el reinicio y el momento en que regeneras una imagen:
 
 | Qué has cambiado | Qué pasa con las que ya tenías |
 |---|---|
-| El ancho o la calidad | Se sigue viendo la versión anterior |
+| Las medidas o la calidad | Se sigue viendo la versión anterior |
 | El formato | Ese tamaño da 404 |
 | Has añadido un tamaño | Ese tamaño da 404 |
 | Has quitado un tamaño | Deja de servirse |

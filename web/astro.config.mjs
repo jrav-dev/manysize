@@ -32,6 +32,7 @@ export default defineConfig({
         ] },
         { label: "Guías", items: [
           "docs/guias/elegir-tamanos",
+          "docs/guias/girar-y-recortar",
           "docs/guias/en-tu-codigo",
           "docs/guias/el-original",
           "docs/guias/cambiar-tamanos",

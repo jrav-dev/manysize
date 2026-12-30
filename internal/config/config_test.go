@@ -10,7 +10,9 @@ func TestParseImagesDefaults(t *testing.T) {
 		"small":{"width":80},
 		"large":{"width":400,"format":"jpeg"},
 		"hd":{"width":900,"format":"avif","quality":40},
-		"flat":{"width":50,"format":"png"}}}}}`))
+		"flat":{"width":50,"format":"png"},
+		"tall":{"height":1000},
+		"banner":{"width":1920,"height":640,"crop":true}}}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -18,10 +20,12 @@ func TestParseImagesDefaults(t *testing.T) {
 		t.Errorf("límites por defecto: %+v", cfg)
 	}
 	want := map[string]Size{
-		"small": {80, WebP, 80, false},
-		"large": {400, JPEG, 85, false},
-		"hd":    {900, AVIF, 40, false},
-		"flat":  {50, PNG, 0, false},
+		"small":  {Width: 80, Format: WebP, Quality: 80},
+		"large":  {Width: 400, Format: JPEG, Quality: 85},
+		"hd":     {Width: 900, Format: AVIF, Quality: 40},
+		"flat":   {Width: 50, Format: PNG},
+		"tall":   {Height: 1000, Format: WebP, Quality: 80},
+		"banner": {Width: 1920, Height: 640, Crop: true, Format: WebP, Quality: 80},
 	}
 	for name, w := range want {
 		if got := cfg.Types["avatar"].Sizes[name]; got != w {
@@ -58,8 +62,11 @@ func TestParseImagesErrors(t *testing.T) {
 		"tipo con barra":       {`{"types":{"a/b":{"sizes":{"s":{"width":1}}}}}`, "types.a/b: el nombre"},
 		"tamaño con mayúscula": {`{"types":{"a":{"sizes":{"S":{"width":1}}}}}`, "types.a.sizes.S: el nombre"},
 		"original reservado":   {`{"types":{"a":{"sizes":{"original":{"width":1}}}}}`, "reservado"},
-		"sin ancho":            {size(`{}`), "types.a.sizes.s.width"},
+		"sin ancho":            {size(`{}`), "types.a.sizes.s: hace falta width, height"},
 		"ancho excesivo":       {size(`{"width":16384}`), "types.a.sizes.s.width"},
+		"ancho negativo":       {size(`{"width":-1}`), "types.a.sizes.s.width"},
+		"alto excesivo":        {size(`{"height":16384}`), "types.a.sizes.s.height"},
+		"recorte sin alto":     {size(`{"width":10,"crop":true}`), "types.a.sizes.s.crop"},
 		"formato":              {size(`{"width":1,"format":"bmp"}`), `"bmp" no existe`},
 		"calidad":              {size(`{"width":1,"quality":101}`), "types.a.sizes.s.quality"},
 		"calidad en png":       {size(`{"width":1,"format":"png","quality":5}`), "png no tiene calidad"},
@@ -83,7 +90,7 @@ func TestParseImagesErrors(t *testing.T) {
 }
 
 func TestParseImagesReportsEverything(t *testing.T) {
-	_, err := ParseImages([]byte(`{"maxUploadMb":0,"types":{"a":{"sizes":{"s":{"width":0,"format":"x"}}}}}`))
+	_, err := ParseImages([]byte(`{"maxUploadMb":0,"types":{"a":{"sizes":{"s":{"width":-1,"format":"x"}}}}}`))
 	if err == nil {
 		t.Fatal("se esperaba un error")
 	}

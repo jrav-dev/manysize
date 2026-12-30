@@ -18,6 +18,7 @@ Todos tienen la misma forma. El `code` no cambia: úsalo en tu programa. El `mes
 |---|---|---|
 | `invalid_form` | 400 | La petición no es un formulario `multipart/form-data`, o está cortada |
 | `missing_file` | 400 | Falta la imagen, en el campo `file` |
+| `invalid_edit` | 400 | Los [retoques](/docs/referencia/api/#retoques) no son correctos. El mensaje dice por qué |
 | `unauthorized` | 401 | Falta la clave o no es correcta |
 | `unknown_type` | 404 | Ese tipo no está en la configuración |
 | `not_found` | 404 | Esa imagen, o ese tamaño, no existe |
@@ -42,5 +43,5 @@ docker compose logs manysize
 
 ```text
 Manysize no puede arrancar: configuración no válida (/etc/manysize/config.json):
-- types.avatar.sizes.small.width: debe estar entre 1 y 16383, no 0
+- types.avatar.sizes.small.width: debe estar entre 1 y 16383, no 20000
 ```

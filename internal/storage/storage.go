@@ -25,6 +25,8 @@ type Object struct {
 	Body io.ReadCloser
 	Size int64
 	ETag string
+	// Meta son los datos que se guardaron con él.
+	Meta map[string]string
 }
 
 // S3 es un bucket.
@@ -63,14 +65,15 @@ func (s *S3) CreateBucket(ctx context.Context) error {
 	return err
 }
 
-// Put guarda data en key.
-func (s *S3) Put(ctx context.Context, key, contentType string, data []byte) error {
+// Put guarda data en key. meta puede ser nil; sus nombres van en minúsculas.
+func (s *S3) Put(ctx context.Context, key, contentType string, data []byte, meta map[string]string) error {
 	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:        &s.bucket,
 		Key:           &key,
 		Body:          bytes.NewReader(data),
 		ContentLength: aws.Int64(int64(len(data))),
 		ContentType:   &contentType,
+		Metadata:      meta,
 	})
 	return err
 }
@@ -88,6 +91,7 @@ func (s *S3) Get(ctx context.Context, key string) (*Object, error) {
 		Body: out.Body,
 		Size: aws.ToInt64(out.ContentLength),
 		ETag: aws.ToString(out.ETag),
+		Meta: out.Metadata,
 	}, nil
 }
 

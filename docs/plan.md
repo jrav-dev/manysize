@@ -4,7 +4,7 @@
 
 Servicio pequeño para cualquier proyecto: recibe una imagen, crea los tamaños definidos, los guarda en S3 y devuelve sus direcciones. Una instancia por proyecto, con su bucket y su clave.
 
-Es un proyecto nuevo, desde cero. La `media-api` de KanpaiWiki se queda como está.
+Es un proyecto nuevo, desde cero. Más adelante sustituirá a la `media-api` de KanpaiWiki; hasta entonces, esa se queda como está.
 
 ## Stack
 
@@ -37,6 +37,8 @@ Sin base de datos: todo sale del tipo y del id.
 - Claves uniformes: `{tipo}/{id}/{tamaño}.webp`.
 - Los tipos están en la configuración; uno desconocido da error.
 - Las direcciones llevan la versión del contenido (`?v=`), para que al regenerar no se vea la imagen antigua.
+- Los retoques (girar, recortar y centrar) se aplican al generar los tamaños y se guardan junto al original, que no cambia.
+- Las imágenes nunca se agrandan.
 - WebP por defecto y AVIF opcional.
 - Límites de peso y de píxeles. Las imágenes servidas no llevan datos de ubicación.
 - En local y en las pruebas, el S3 es VersityGW (código abierto y mantenido).

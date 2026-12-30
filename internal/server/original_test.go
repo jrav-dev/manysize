@@ -143,14 +143,14 @@ func TestRegenerateAppliesOriginal(t *testing.T) {
 // lateDelete borra la imagen justo antes de guardar la copia del original.
 type lateDelete struct{ Storage }
 
-func (l lateDelete) Put(ctx context.Context, key, contentType string, data []byte) error {
+func (l lateDelete) Put(ctx context.Context, key, contentType string, data []byte, meta map[string]string) error {
 	if strings.HasSuffix(key, "/original") {
 		stored, _ := l.List(ctx, "")
 		for _, k := range stored {
 			_ = l.Delete(ctx, k)
 		}
 	}
-	return l.Storage.Put(ctx, key, contentType, data)
+	return l.Storage.Put(ctx, key, contentType, data, meta)
 }
 
 func TestDeletedWhileReducing(t *testing.T) {

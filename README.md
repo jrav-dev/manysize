@@ -30,6 +30,9 @@ Si tu aplicación tiene fotos de perfil, portadas o galerías, cada una hace fal
 **Los tamaños los decides tú**<br>
 Los escribes en un fichero: avatar a 80 y 400 px, portada a 600… Si luego cambian, se rehacen sin volver a subir nada.
 
+**Gira, recorta y centra**<br>
+Endereza una foto o señala lo importante, para que no se pierda ni en un banner alargado ni en el móvil. El original no cambia.
+
 **Páginas más ligeras**<br>
 Guarda en WebP o AVIF, que pesan menos. La de arriba pasa de 80 KB a 13 KB, y a 2 KB en pequeño.
 

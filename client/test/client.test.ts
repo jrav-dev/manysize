@@ -44,6 +44,17 @@ test("subir, ver, regenerar y borrar", async () => {
   await assert.rejects(manysize.regenerate("avatar", image.id), fails(404, "not_found"));
 });
 
+test("girar, recortar y centrar", async () => {
+  const image = await manysize.upload("banner", pixel, { edit: { rotate: 90, focus: { x: 0.5, y: 0.2 } } });
+  const same = await manysize.regenerate("banner", image.id);
+  assert.deepEqual(same, image);
+  const edited = await manysize.regenerate("banner", image.id, { edit: { crop: { x: 0, y: 0, width: 1, height: 1 } } });
+  assert.equal(edited.id, image.id);
+  await assert.rejects(manysize.regenerate("banner", image.id, { edit: { rotate: 999 } }), fails(400, "invalid_edit"));
+  await assert.rejects(manysize.upload("banner", pixel, { edit: { rotate: 999 } }), fails(400, "invalid_edit"));
+  await manysize.delete("banner", image.id);
+});
+
 test("admite Blob, File y ArrayBuffer", async () => {
   for (const file of [new Blob([pixel]), new File([pixel], "foto ñ.png"), pixel.buffer]) {
     const { id } = await manysize.upload("avatar", file);

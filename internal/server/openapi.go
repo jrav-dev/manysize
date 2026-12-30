@@ -57,15 +57,15 @@ func openAPI(cfg *config.Images, publicURL string) object {
 				"parameters":  []object{typeParam},
 				"requestBody": object{"required": true, "content": object{"multipart/form-data": object{"schema": object{
 					"type": "object", "required": []string{"file"},
-					"properties": object{"file": object{
+					"properties": object{"edit": ref("Edit"), "file": object{
 						"type": "string", "format": "binary",
 						"description": "JPEG, PNG, WebP, GIF o AVIF, de hasta " + strconv.Itoa(cfg.MaxUploadMB) +
 							" MB y " + strconv.Itoa(cfg.MaxMegapixels) + " megapíxeles, sumando todos los fotogramas.",
 					}},
-				}}}},
+				}, "encoding": object{"edit": object{"contentType": "application/json"}}}}},
 				"responses": object{
 					"201": image,
-					"400": errorBody("Formulario incorrecto. `invalid_form`, `missing_file`"),
+					"400": errorBody("Formulario incorrecto. `invalid_form`, `missing_file`, `invalid_edit`"),
 					"401": unauthorized,
 					"404": errorBody("Ese tipo no está en la configuración. `unknown_type`"),
 					"413": errorBody("Pesa demasiado. `file_too_large`"),
@@ -90,8 +90,13 @@ func openAPI(cfg *config.Images, publicURL string) object {
 				"description": "Parte del original guardado y borra los tamaños que ya no estén en la configuración. Si ahora se pide una copia reducida del original, o ninguna, también lo aplica. Conviene guardar las direcciones nuevas: su versión cambia si cambia la imagen.",
 				"security":    withKey,
 				"parameters":  []object{typeParam, idParam},
+				"requestBody": object{
+					"description": "Retoques nuevos, que sustituyen a los que tenía; `{}` los quita. Sin cuerpo, se mantienen.",
+					"content":     object{"application/json": object{"schema": ref("Edit")}},
+				},
 				"responses": object{
 					"200": image, "401": unauthorized, "404": notFound,
+					"400": errorBody("Retoques incorrectos. `invalid_edit`"),
 					"409": errorBody("No se guardó su original: hay que volver a subirla. `no_original`"),
 					"415": errorBody("El original ya no es de un formato admitido. `unsupported_format`"),
 					"422": errorBody("No se puede procesar. `corrupt_image`, `too_many_pixels`"),
@@ -131,12 +136,26 @@ func openAPI(cfg *config.Images, publicURL string) object {
 				"Image": strict(object{
 					"id":       object{"type": "string", "pattern": idRe.String()},
 					"type":     object{"type": "string", "enum": typeNames},
-					"width":    positive("Ancho de la imagen subida, tal y como se ve. Al regenerar, el del original guardado, que puede ser una copia reducida."),
+					"width":    positive("Ancho de la imagen subida, tal y como se ve y con los retoques puestos. Al regenerar, el del original guardado, que puede ser una copia reducida."),
 					"height":   positive("Alto, igual que `width`."),
 					"animated": object{"type": "boolean"},
 					"colors":   ref("Colors"),
 					"sizes":    object{"type": "object", "additionalProperties": ref("Size")},
 				}),
+				"Edit": object{
+					"type": "object", "additionalProperties": false,
+					"description": "Retoques: primero se gira y después se recorta. Las medidas van de 0 a 1. El original no cambia.",
+					"properties": object{
+						"rotate": object{"type": "number", "minimum": -360, "maximum": 360,
+							"description": "Grados, en el sentido de las agujas del reloj. Sin `crop`, se recorta lo justo para que no queden esquinas vacías."},
+						"crop": withDescription("La parte que se queda, medida sobre la imagen ya girada.", strict(object{
+							"x": fraction("Borde izquierdo."), "y": fraction("Borde de arriba."),
+							"width": fraction("Ancho, mayor que 0."), "height": fraction("Alto, mayor que 0."),
+						})),
+						"focus": withDescription("El punto que no se debe perder en los tamaños que recortan, medido sobre lo que queda tras girar y recortar. Por defecto, el centro.",
+							strict(object{"x": fraction("De izquierda a derecha."), "y": fraction("De arriba abajo.")})),
+					},
+				},
 				"Size": strict(object{
 					"url":    object{"type": "string"},
 					"width":  positive("Ancho en píxeles."),
@@ -176,6 +195,15 @@ func strict(properties object) object {
 		"type": "object", "properties": properties, "additionalProperties": false,
 		"required": slices.Sorted(maps.Keys(properties)),
 	}
+}
+
+func withDescription(description string, schema object) object {
+	schema["description"] = description
+	return schema
+}
+
+func fraction(description string) object {
+	return object{"type": "number", "minimum": 0, "maximum": 1, "description": description}
 }
 
 func positive(description string) object {

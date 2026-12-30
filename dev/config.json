@@ -8,6 +8,12 @@
         "large": { "width": 400 }
       }
     },
+    "banner": {
+      "sizes": {
+        "wide": { "width": 1920, "height": 480, "crop": true },
+        "mobile": { "width": 780, "height": 480, "crop": true }
+      }
+    },
     "cover": {
       "sizes": {
         "small": { "width": 240 },

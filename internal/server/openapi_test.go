@@ -106,6 +106,8 @@ func TestResponsesMatchSpec(t *testing.T) {
 	served := check(api, 200, "GET", path+"/small", nil)
 	check(api, 304, "GET", path+"/small", nil, "If-None-Match", served.Header().Get("ETag"))
 	check(api, 200, "POST", path+"/regenerate", nil, "X-API-Key", apiKey)
+	check(api, 200, "POST", path+"/regenerate", []byte(`{"rotate":5}`), "X-API-Key", apiKey)
+	check(api, 400, "POST", path+"/regenerate", []byte(`{"rotate":999}`), "X-API-Key", apiKey)
 	check(api, 401, "POST", path+"/regenerate", nil)
 	check(api, 401, "DELETE", path, nil)
 	check(api, 204, "DELETE", path, nil, "X-API-Key", apiKey)

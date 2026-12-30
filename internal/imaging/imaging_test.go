@@ -29,7 +29,7 @@ func TestMain(m *testing.M) {
 
 func resize(t *testing.T, data []byte, size config.Size) Output {
 	t.Helper()
-	out, err := Resize(data, size)
+	out, err := Resize(data, size, Edit{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestRejects(t *testing.T) {
 	photo := testimg.JPEG(testimg.Canvas(400, 300, false))
 	inspect := func(data []byte) error { _, err := Inspect(data, 1); return err }
 	process := func(data []byte) error {
-		_, err := Resize(data, config.Size{Width: 100, Format: config.WebP, Quality: 80})
+		_, err := Resize(data, config.Size{Width: 100, Format: config.WebP, Quality: 80}, Edit{})
 		return err
 	}
 	tests := map[string]struct{ got, want error }{
@@ -264,7 +264,7 @@ func TestFramesCountAsPixels(t *testing.T) {
 
 func colors(t *testing.T, img image.Image) Colors {
 	t.Helper()
-	c, err := ExtractColors(testimg.PNG(img))
+	c, err := ExtractColors(testimg.PNG(img), Edit{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +322,7 @@ func TestColorsOfOddImages(t *testing.T) {
 	if c := colors(t, gray); c.Dominant == nil || *c.Dominant != "#808080" {
 		t.Errorf("gris de 16 bits: %v", deref(c.Dominant))
 	}
-	if _, err := ExtractColors(testimg.AnimatedGIF(20, 20, 3)); err != nil {
+	if _, err := ExtractColors(testimg.AnimatedGIF(20, 20, 3), Edit{}); err != nil {
 		t.Error(err)
 	}
 }

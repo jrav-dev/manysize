@@ -12,6 +12,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"regexp"
 	"runtime"
@@ -27,7 +28,7 @@ import (
 
 // Storage es lo que la API necesita del almacenamiento.
 type Storage interface {
-	Put(ctx context.Context, key, contentType string, data []byte) error
+	Put(ctx context.Context, key, contentType string, data []byte, meta map[string]string) error
 	Get(ctx context.Context, key string) (*storage.Object, error)
 	List(ctx context.Context, prefix string) ([]string, error)
 	Delete(ctx context.Context, key string) error
@@ -35,6 +36,12 @@ type Storage interface {
 
 // Margen para las cabeceras del formulario, aparte del peso del fichero.
 const formOverhead = 64 << 10
+
+// Los retoques son un JSON con pocos números.
+const maxEdit = 4 << 10
+
+// Los retoques se guardan junto al original, para no perderlos al regenerar.
+const editMeta = "edit"
 
 var (
 	contentTypes = map[string]string{
@@ -112,12 +119,12 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data, ok := s.readFile(w, r)
+	data, edit, ok := s.readForm(w, r)
 	if !ok {
 		return
 	}
 
-	res, ok := s.process(w, r, data, typ, false)
+	res, ok := s.process(w, r, data, typ, edit, false)
 	if !ok {
 		return
 	}
@@ -128,7 +135,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 	var saved []string
 	if !typ.Original.Discard {
 		saved = append(saved, objectKey(typeName, id, config.Original, ""))
-		err = s.store.Put(r.Context(), saved[0], res.original.contentType, res.original.data)
+		err = s.store.Put(r.Context(), saved[0], res.original.contentType, res.original.data, metaOf(edit))
 	}
 	if err == nil {
 		var keys []string
@@ -145,7 +152,8 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 
 // regenerate rehace los tamaños a partir del original guardado, con la
 // configuración de ahora, y borra lo que ya no está en ella. Si ahora se pide
-// una copia reducida del original, o ninguna, también lo aplica.
+// una copia reducida del original, o ninguna, también lo aplica. Si llegan
+// retoques nuevos, sustituyen a los que tenía.
 func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
 	typeName, id := r.PathValue("type"), r.PathValue("id")
 	typ, ok := s.cfg.Types[typeName]
@@ -153,6 +161,20 @@ func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
 		notFound(w)
 		return
 	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxEdit))
+	if err != nil {
+		invalidEdit(w, errors.New("no se ha podido leer, o es demasiado largo"))
+		return
+	}
+	var edit imaging.Edit
+	newEdit := len(body) > 0
+	if newEdit {
+		if edit, err = imaging.ParseEdit(body); err != nil {
+			invalidEdit(w, err)
+			return
+		}
+	}
+
 	prefix := typeName + "/" + id + "/"
 	original := objectKey(typeName, id, config.Original, "")
 	obj, err := s.store.Get(r.Context(), original)
@@ -179,7 +201,14 @@ func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, ok := s.process(w, r, data, typ, true)
+	if saved := obj.Meta[editMeta]; !newEdit && saved != "" {
+		if edit, err = imaging.ParseEdit([]byte(saved)); err != nil {
+			s.storageError(w, r, err)
+			return
+		}
+	}
+
+	res, ok := s.process(w, r, data, typ, edit, true)
 	if !ok {
 		return
 	}
@@ -215,8 +244,8 @@ func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case typ.Original.Discard:
 		err = s.store.Delete(r.Context(), original)
-	case res.original.changed:
-		err = s.store.Put(r.Context(), original, res.original.contentType, res.original.data)
+	case res.original.changed || edit.String() != obj.Meta[editMeta]:
+		err = s.store.Put(r.Context(), original, res.original.contentType, res.original.data, metaOf(edit))
 		if err == nil {
 			stored, err = s.store.List(r.Context(), prefix)
 		}
@@ -242,7 +271,7 @@ func (s *server) saveSizes(ctx context.Context, typeName, id string, typ config.
 		format := typ.Sizes[name].Format
 		key := objectKey(typeName, id, name, format)
 		keys = append(keys, key)
-		if err := s.store.Put(ctx, key, contentTypes[format], out.Data); err != nil {
+		if err := s.store.Put(ctx, key, contentTypes[format], out.Data, nil); err != nil {
 			return keys, err
 		}
 	}
@@ -275,42 +304,69 @@ func objectKey(typeName, id, name, format string) string {
 	return key
 }
 
-// readFile devuelve el campo «file» del formulario. Si no puede, ya ha
-// respondido con el error.
-func (s *server) readFile(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+func metaOf(edit imaging.Edit) map[string]string {
+	if edit.IsZero() {
+		return nil
+	}
+	return map[string]string{editMeta: edit.String()}
+}
+
+// readForm devuelve los campos «file» y «edit» del formulario. Si no puede, ya
+// ha respondido con el error.
+func (s *server) readForm(w http.ResponseWriter, r *http.Request) (file []byte, edit imaging.Edit, ok bool) {
 	limit := int64(s.cfg.MaxUploadMB) << 20
 	r.Body = http.MaxBytesReader(w, r.Body, limit+formOverhead)
 
 	form, err := r.MultipartReader()
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_form", "La imagen va en un formulario multipart, en el campo «file».")
-		return nil, false
+		return nil, edit, false
 	}
 	for {
 		part, err := form.NextPart()
 		if err == io.EOF {
-			writeError(w, http.StatusBadRequest, "missing_file", "Falta la imagen, en el campo «file».")
-			return nil, false
+			break
 		}
-		var data []byte
 		if err == nil {
-			if part.FormName() != "file" {
-				continue
+			switch part.FormName() {
+			case "file":
+				file, err = io.ReadAll(io.LimitReader(part, limit+1))
+			case "edit":
+				var data []byte
+				data, err = io.ReadAll(io.LimitReader(part, maxEdit+1))
+				if err == nil && len(data) > maxEdit {
+					invalidEdit(w, errors.New("es demasiado largo"))
+					return nil, edit, false
+				}
+				if err == nil {
+					var bad error
+					if edit, bad = imaging.ParseEdit(data); bad != nil {
+						invalidEdit(w, bad)
+						return nil, edit, false
+					}
+				}
 			}
-			data, err = io.ReadAll(io.LimitReader(part, limit+1))
 		}
 		var tooBig *http.MaxBytesError
 		switch {
-		case errors.As(err, &tooBig) || int64(len(data)) > limit:
+		case errors.As(err, &tooBig) || int64(len(file)) > limit:
 			writeError(w, http.StatusRequestEntityTooLarge, "file_too_large",
 				"La imagen pesa más de "+strconv.Itoa(s.cfg.MaxUploadMB)+" MB.")
-			return nil, false
+			return nil, edit, false
 		case err != nil:
 			writeError(w, http.StatusBadRequest, "invalid_form", "No se ha podido leer el formulario.")
-			return nil, false
+			return nil, edit, false
 		}
-		return data, true
 	}
+	if file == nil {
+		writeError(w, http.StatusBadRequest, "missing_file", "Falta la imagen, en el campo «file».")
+		return nil, edit, false
+	}
+	return file, edit, true
+}
+
+func invalidEdit(w http.ResponseWriter, err error) {
+	writeError(w, http.StatusBadRequest, "invalid_edit", "Los retoques («edit») no valen: "+err.Error()+".")
 }
 
 // result es todo lo que se saca de una imagen.
@@ -329,16 +385,30 @@ type original struct {
 	changed bool
 }
 
+const copyMargin = 2
+
 // keepOriginal prepara lo que se guarda del fichero. Con stored, el fichero es
 // el que ya estaba guardado.
-func keepOriginal(data []byte, info imaging.Info, policy config.OriginalPolicy, stored bool) (original, error) {
+func keepOriginal(data []byte, info imaging.Info, typ config.Type, edit imaging.Edit, stored bool) (original, error) {
 	same := original{data: data, contentType: info.ContentType}
-	fits := info.Width <= policy.Width
-	// Una copia ya hecha no se toca: perdería calidad cada vez que se regenera.
-	if !policy.Reduced || stored && fits && info.ContentType == contentTypes[config.WebP] {
+	policy := typ.Original
+	if !policy.Reduced {
 		return same, nil
 	}
-	out, err := imaging.Resize(data, config.Size{Width: policy.Width, Format: config.WebP, Quality: policy.Quality})
+	// Si se recorta mucho, o hay tamaños que mandan por el alto, el ancho pedido
+	// puede quedarse corto: la copia tiene que dar para todos los tamaños.
+	needs := 0.0
+	for _, size := range typ.Sizes {
+		needs = max(needs, edit.Needs(info, size))
+	}
+	width := max(policy.Width, min(info.Width, int(math.Ceil(needs*float64(info.Width)))))
+	// Con el redondeo, a una copia ya hecha le puede sobrar algún píxel.
+	fits := info.Width <= width || stored && info.Width <= width+copyMargin
+	// Una copia ya hecha no se toca: perdería calidad cada vez que se regenera.
+	if stored && fits && info.ContentType == contentTypes[config.WebP] {
+		return same, nil
+	}
+	out, err := imaging.Resize(data, config.Size{Width: width, Format: config.WebP, Quality: policy.Quality}, imaging.Edit{})
 	if err != nil {
 		return original{}, err
 	}
@@ -351,7 +421,7 @@ func keepOriginal(data []byte, info imaging.Info, policy config.OriginalPolicy, 
 
 // process espera una plaza libre y trabaja la imagen. Si no puede, ya ha
 // respondido con el error. Con stored, data es el original que ya estaba guardado.
-func (s *server) process(w http.ResponseWriter, r *http.Request, data []byte, typ config.Type, stored bool) (result, bool) {
+func (s *server) process(w http.ResponseWriter, r *http.Request, data []byte, typ config.Type, edit imaging.Edit, stored bool) (result, bool) {
 	select {
 	case s.slots <- struct{}{}:
 	case <-r.Context().Done():
@@ -362,21 +432,22 @@ func (s *server) process(w http.ResponseWriter, r *http.Request, data []byte, ty
 	res := result{outputs: make(map[string]imaging.Output, len(typ.Sizes))}
 	var err error
 	if res.info, err = imaging.Inspect(data, s.cfg.MaxMegapixels); err == nil {
-		res.colors, err = imaging.ExtractColors(data)
+		res.colors, err = imaging.ExtractColors(data, edit)
 	}
 	for name, size := range typ.Sizes {
 		if err != nil {
 			break
 		}
-		res.outputs[name], err = imaging.Resize(data, size)
+		res.outputs[name], err = imaging.Resize(data, size, edit)
 	}
 	if err == nil && !typ.Original.Discard {
-		res.original, err = keepOriginal(data, res.info, typ.Original, stored)
+		res.original, err = keepOriginal(data, res.info, typ, edit, stored)
 	}
 	if err != nil {
 		s.imageError(w, r, err)
 		return result{}, false
 	}
+	res.info = edit.Apply(res.info)
 	return res, true
 }
 

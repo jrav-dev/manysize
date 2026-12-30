@@ -67,7 +67,7 @@ func CheckFormats(cfg *config.Images) error {
 	}
 	for typeName, t := range cfg.Types {
 		for sizeName, size := range t.Sizes {
-			if _, err := Resize(sample.Bytes(), size); err != nil {
+			if _, err := Resize(sample.Bytes(), size, Edit{}); err != nil {
 				return fmt.Errorf("types.%s.sizes.%s: no se puede generar %s: %s", typeName, sizeName, size.Format, firstLine(err))
 			}
 		}
@@ -107,13 +107,28 @@ func Inspect(data []byte, maxMegapixels int) (Info, error) {
 	return Info{ContentType: contentType, Width: w, Height: h, Animated: frames > 1}, nil
 }
 
-// Resize genera un tamaño: endereza la imagen, la pasa a sRGB, la reduce sin
-// agrandarla nunca y quita los metadatos, incluida la ubicación. Las animaciones
-// solo se mantienen en WebP; en lo demás queda el primer fotograma.
-func Resize(data []byte, size config.Size) (Output, error) {
+// dimensions lee de la cabecera las medidas de una imagen, tal y como se ve.
+func dimensions(data []byte) (int, int, error) {
+	img, err := vips.NewImageFromBuffer(data)
+	if err != nil {
+		return 0, 0, corrupt(err)
+	}
+	defer img.Close()
+	w, h := img.Width(), img.PageHeight()
+	// Orientaciones EXIF 5 a 8: la foto se ve girada un cuarto de vuelta.
+	if img.Orientation() >= 5 {
+		w, h = h, w
+	}
+	return w, h, nil
+}
+
+// Resize genera un tamaño: endereza la imagen, le aplica los retoques, la pasa a
+// sRGB, la reduce sin agrandarla nunca y quita los metadatos, incluida la
+// ubicación. Las animaciones solo se mantienen en WebP; en lo demás queda el
+// primer fotograma.
+func Resize(data []byte, size config.Size, edit Edit) (Output, error) {
 	animated := size.Format == config.WebP && !size.Still && canAnimate(data)
-	// El alto solo tiene el tope de WebP, para que quepan las tiras muy largas.
-	img, err := load(data, size.Width, config.MaxDimension, animated)
+	img, err := render(data, size, edit, animated)
 	if err != nil {
 		return Output{}, err
 	}

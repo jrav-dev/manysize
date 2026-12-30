@@ -5,6 +5,8 @@ import (
 	"slices"
 
 	"github.com/davidbyttow/govips/v2/vips"
+
+	"github.com/jrav-dev/manysize/internal/config"
 )
 
 // Colors son los colores principales de una imagen, en #rrggbb. Dominant es el
@@ -44,10 +46,10 @@ func (s *swatch) hex() *string {
 	return &v
 }
 
-// ExtractColors saca los colores principales. De una animación, los del primer
-// fotograma.
-func ExtractColors(data []byte) (Colors, error) {
-	img, err := load(data, colorSample, colorSample, false)
+// ExtractColors saca los colores principales de la imagen retocada. De una
+// animación, los del primer fotograma.
+func ExtractColors(data []byte, edit Edit) (Colors, error) {
+	img, err := render(data, config.Size{Width: colorSample, Height: colorSample}, edit, false)
 	if err != nil {
 		return Colors{}, err
 	}

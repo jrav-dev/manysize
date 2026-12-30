@@ -20,13 +20,15 @@ La clave va en la cabecera `X-API-Key`. Los errores están en [su página](/docs
 
 Un formulario `multipart/form-data` con la imagen en el campo `file`. Admite JPEG, PNG, WebP, GIF y AVIF. El formato se mira en el contenido, no en el nombre.
 
+Para girarla, recortarla o centrarla, añade el campo `edit` con sus [retoques](#retoques).
+
 Responde `201` con la imagen:
 
 | Campo | |
 |---|---|
 | `id` | 26 caracteres. Hace falta para regenerar y borrar |
 | `type` | El tipo |
-| `width`, `height` | Medidas de la imagen subida, ya derecha |
+| `width`, `height` | Medidas de la imagen subida, ya derecha y con los retoques |
 | `animated` | Si tiene movimiento |
 | `colors` | Sus [colores](#colores) |
 | `sizes` | Los tamaños, por su nombre |
@@ -41,6 +43,16 @@ Y de cada tamaño:
 | `format` | `webp`, `avif`, `jpeg` o `png` |
 
 Hay un [ejemplo completo](/docs/empezar/primera-imagen/#mira-la-respuesta) en la guía.
+
+### Retoques
+
+Un JSON con estos campos, todos opcionales. Hay ejemplos en [su guía](/docs/guias/girar-y-recortar/).
+
+| Campo | |
+|---|---|
+| `rotate` | Grados hacia la derecha, de -360 a 360 |
+| `crop` | `x`, `y`, `width` y `height`, de 0 a 1, sobre la imagen ya girada |
+| `focus` | `x` e `y`, de 0 a 1, sobre lo que queda tras girar y recortar |
 
 ### Colores
 
@@ -61,6 +73,8 @@ Las imágenes servidas no llevan metadatos, tampoco la ubicación.
 `POST /images/:type/:id/regenerate`
 
 Rehace los tamaños a partir del original guardado y borra los que ya no están en la configuración. También aplica lo que hayas elegido en [`original`](/docs/guias/el-original/).
+
+En el cuerpo puede llevar [retoques](#retoques) nuevos, en JSON, que sustituyen a los que tenía. Con `{}` se quitan; sin cuerpo, se mantienen.
 
 Responde `200`, igual que al subir. `width` y `height` son las del original guardado, que puede ser una copia reducida.
 

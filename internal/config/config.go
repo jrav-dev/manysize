@@ -92,10 +92,13 @@ func (p *OriginalPolicy) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Size es una de las versiones que se generan. Width es el ancho máximo: una
-// imagen más pequeña no se agranda.
+// Size es una de las versiones que se generan. Width y Height son las medidas
+// máximas; 0 es sin límite. Una imagen más pequeña no se agranda.
 type Size struct {
-	Width   int    `json:"width"`
+	Width  int `json:"width"`
+	Height int `json:"height"`
+	// Crop recorta lo que sobre para que tenga la proporción de Width y Height.
+	Crop    bool   `json:"crop"`
 	Format  string `json:"format"`
 	Quality int    `json:"quality"`
 	// Still deja las animaciones en su primer fotograma.
@@ -178,8 +181,17 @@ func ParseImages(data []byte) (*Images, error) {
 			if sizeName == Original {
 				fail("%s: «original» está reservado", at)
 			}
-			if s.Width < 1 || s.Width > MaxDimension {
+			if s.Width == 0 && s.Height == 0 {
+				fail("%s: hace falta width, height o los dos", at)
+			}
+			if s.Width < 0 || s.Width > MaxDimension {
 				fail("%s.width: debe estar entre 1 y %d, no %d", at, MaxDimension, s.Width)
+			}
+			if s.Height < 0 || s.Height > MaxDimension {
+				fail("%s.height: debe estar entre 1 y %d, no %d", at, MaxDimension, s.Height)
+			}
+			if s.Crop && (s.Width == 0 || s.Height == 0) {
+				fail("%s.crop: para recortar hacen falta width y height", at)
 			}
 			if s.Format == "" {
 				s.Format = WebP

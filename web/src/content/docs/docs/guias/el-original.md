@@ -3,14 +3,14 @@ title: Qué hacer con el original
 description: Guardarlo entero, guardar una copia reducida o no guardarlo.
 ---
 
-El original es el archivo que subes, antes de crear los tamaños. Nunca se enseña a nadie: solo sirve para rehacer los tamaños [si cambias las medidas](/docs/guias/cambiar-tamanos/).
+El original es el archivo que subes, antes de crear los tamaños. Nunca se enseña a nadie: solo sirve para rehacer los tamaños [si cambias las medidas](/docs/guias/cambiar-tamanos/) o [los retoques](/docs/guias/girar-y-recortar/).
 
 Se guarda en el mismo almacenamiento que los tamaños y suele pesar bastante más que todos ellos juntos. Por eso puedes elegir, para cada tipo:
 
 | `original` | Qué se guarda | Si luego cambias las medidas |
 |---|---|---|
 | `true` (lo normal) | El archivo tal cual | Se rehacen con la mejor calidad |
-| `{ "width": 2000 }` | Una copia en WebP, de ese ancho como mucho | Se rehacen, hasta ese ancho |
+| `{ "width": 2000 }` | Una copia en WebP, de ese ancho | Se rehacen, hasta ese ancho |
 | `false` | Nada | Hay que volver a subir la imagen |
 
 ```json title="manysize.json"
@@ -37,6 +37,7 @@ Se guarda en el mismo almacenamiento que los tamaños y suele pesar bastante má
 
 - Tiene que ser al menos tan ancha como el tamaño más ancho. Si no, Manysize avisa y no arranca.
 - Su calidad es 90, más que la de los tamaños, porque de ella salen los demás. Se cambia con `quality`.
+- Puede quedar algo más ancha de lo que pides, si hace falta para los tamaños que tienes: por ejemplo, cuando te quedas con una parte pequeña de la foto.
 - Conserva la transparencia y las animaciones, y no lleva la ubicación de la foto.
 - Si lo que subes ya cabe en ese ancho y pesa menos que la copia, se guarda tal cual.
 
