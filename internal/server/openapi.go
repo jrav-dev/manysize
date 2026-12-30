@@ -45,7 +45,7 @@ func openAPI(cfg *config.Images, publicURL string) object {
 		"openapi": "3.0.3",
 		"info": object{
 			"title":       "Manysize",
-			"version":     "0.1.0",
+			"version":     "1.0.0",
 			"description": "Una imagen, todos sus tamaños.",
 		},
 		"servers": []object{{"url": publicURL}},
