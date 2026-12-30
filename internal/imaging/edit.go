@@ -251,19 +251,12 @@ func cut(img *vips.ImageRef, e Edit, p plan, scale float64) (*vips.ImageRef, err
 	}
 
 	quarters, exact := e.quarters()
-	if exact {
+	if exact && quarters == 0 {
 		out, err := img.Copy()
 		if err != nil {
 			return nil, err
 		}
-		angles := [4]vips.Angle{vips.Angle0, vips.Angle90, vips.Angle180, vips.Angle270}
-		if quarters != 0 {
-			err = out.Rotate(angles[quarters])
-		}
-		if err == nil {
-			err = extract(out)
-		}
-		if err != nil {
+		if err := extract(out); err != nil {
 			out.Close()
 			return nil, err
 		}
@@ -300,13 +293,18 @@ func cut(img *vips.ImageRef, e Edit, p plan, scale float64) (*vips.ImageRef, err
 			return nil, err
 		}
 		frames = append(frames, f)
-		if !p.corners {
+		if !exact && !p.corners {
 			// Se alargan los bordes para que el giro no los mezcle con el fondo.
 			if err := f.Embed(edge, edge, width+2*edge, height+2*edge, vips.ExtendCopy); err != nil {
 				return nil, err
 			}
 		}
-		if err := f.Similarity(1, e.Rotate, &vips.ColorRGBA{R: 255, G: 255, B: 255}, 0, 0, 0, 0); err != nil {
+		if exact {
+			err = f.Rotate([4]vips.Angle{vips.Angle0, vips.Angle90, vips.Angle180, vips.Angle270}[quarters])
+		} else {
+			err = f.Similarity(1, e.Rotate, &vips.ColorRGBA{R: 255, G: 255, B: 255}, 0, 0, 0, 0)
+		}
+		if err != nil {
 			return nil, err
 		}
 		if err := extract(f); err != nil {

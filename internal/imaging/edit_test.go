@@ -262,3 +262,20 @@ func TestParseEdit(t *testing.T) {
 		}
 	}
 }
+
+// Los JPEG grandes se leen de arriba abajo, sin poder volver atrás: girarlos
+// necesita la imagen entera en memoria.
+func TestRotateLargePhoto(t *testing.T) {
+	for name, src := range map[string][]byte{
+		"jpeg": testimg.JPEG(quadrants(2000, 1400)), "png": testimg.PNG(quadrants(2000, 1400)), "móvil": testimg.PhoneJPEG(quadrants(2000, 1400)),
+	} {
+		for _, degrees := range []float64{90, 270, 12} {
+			for _, size := range []config.Size{{Width: 600}, {Width: 600, Height: 150, Crop: true}} {
+				size.Format, size.Quality = config.WebP, 80
+				if _, err := Resize(src, size, Edit{Rotate: degrees, Focus: &Point{0.2, 0.8}}); err != nil {
+					t.Errorf("%s, %v°, %dx%d: %v", name, degrees, size.Width, size.Height, err)
+				}
+			}
+		}
+	}
+}

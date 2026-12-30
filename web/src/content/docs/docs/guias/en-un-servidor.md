@@ -44,7 +44,7 @@ docker compose pull manysize
 docker compose up -d manysize
 ```
 
-Si prefieres decidir tú cuándo cambia, pon la versión exacta: `ghcr.io/jrav-dev/manysize:1.0.0`.
+Si prefieres decidir tú cuándo cambia, pon la versión exacta: `ghcr.io/jrav-dev/manysize:1.0.1`.
 
 ## Caché
 
