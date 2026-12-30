@@ -47,7 +47,7 @@ Sin base de datos: todo sale del tipo y del id.
 - [x] 1. Nombre y símbolo
 - [x] 2. Primera versión: configuración, subir, servir y borrar, con pruebas
 - [x] 3. Regenerar, colores, animaciones y OpenAPI
-- [ ] 4. Imagen Docker, ejemplo con Docker Compose y cliente en TypeScript
+- [x] 4. Imagen Docker, ejemplo con Docker Compose y cliente en TypeScript
 - [ ] 5. Kit de marca, licencia, README y repo en `jrav-dev`
 - [ ] 6. Web con Astro y perfil de GitHub
 - [ ] 7. Usarlo en un proyecto real

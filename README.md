@@ -6,25 +6,29 @@ Un servicio pequeño para cualquier proyecto: le mandas una imagen, crea los tam
 
 > En desarrollo. El plan está en [docs/plan.md](docs/plan.md).
 
-## Probarlo
+## Usarlo en un proyecto
 
-Solo hace falta Docker:
-
-```bash
-docker compose up --watch
-```
-
-Queda en http://localhost:8080 y se reinicia solo al guardar cambios. Para subir una imagen:
+Solo hace falta Docker. En [example/](example) está todo: el servicio, su almacenamiento y un JSON con los tamaños.
 
 ```bash
-curl -H "X-API-Key: clave-solo-para-desarrollo" -F file=@foto.jpg http://localhost:8080/images/avatar
+cd example
+cp .env.example .env    # y rellena las claves
+docker compose up -d
 ```
 
-Para pasar las pruebas:
+Queda en http://localhost:8080. Para subir una imagen desde la terminal:
 
 ```bash
-docker compose run --rm --build test
+curl -H "X-API-Key: TU_CLAVE" -F file=@foto.jpg http://localhost:8080/images/avatar
 ```
+
+Desde un servidor en TypeScript o JavaScript hay un [cliente](client):
+
+```ts
+const image = await manysize.upload("avatar", file);
+```
+
+La imagen Docker y el cliente aún no están publicados: el ejemplo construye la imagen desde este repositorio.
 
 ## Rutas
 
@@ -71,3 +75,23 @@ Al cambiar los tamaños, las imágenes ya subidas siguen como estaban hasta que 
 | `PUBLIC_URL` | vacía | Se antepone a las direcciones; vacía, son relativas |
 | `CONFIG_PATH` | `/etc/manysize/config.json` | |
 | `PORT` | 8080 | |
+
+## Desarrollo
+
+Todo va en Docker. Arrancar y recargar al guardar, con la clave `clave-solo-para-desarrollo`:
+
+```bash
+docker compose up --watch
+```
+
+Pruebas del servicio:
+
+```bash
+docker compose run --rm --build test
+```
+
+Pruebas del cliente, contra la imagen final:
+
+```bash
+docker compose run --rm --build test-client
+```

@@ -1,0 +1,17 @@
+{
+  "types": {
+    "avatar": {
+      "sizes": {
+        "small": { "width": 80 },
+        "large": { "width": 400 }
+      }
+    },
+    "photo": {
+      "sizes": {
+        "small": { "width": 320 },
+        "medium": { "width": 800 },
+        "large": { "width": 1600 }
+      }
+    }
+  }
+}

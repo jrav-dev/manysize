@@ -1,4 +1,8 @@
 .git
 .env
+/*.png
 docs
-dev/datos
+client
+example
+compose.yml
+README.md

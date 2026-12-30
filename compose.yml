@@ -1,7 +1,10 @@
 # Entorno de desarrollo. Las claves de aquí solo sirven en este equipo.
 #
 #   docker compose up --watch                arranca y recarga al guardar
-#   docker compose run --rm --build test     pasa las pruebas
+#   docker compose run --rm --build test     pasa las pruebas del servicio
+#   docker compose run --rm --build test-client
+#                                            pasa las del cliente, contra la
+#                                            imagen final
 
 x-s3: &s3
   S3_ENDPOINT: http://s3:7070
@@ -10,7 +13,7 @@ x-s3: &s3
 
 services:
   manysize:
-    build: .
+    build: { context: ., target: dev }
     environment:
       <<: *s3
       S3_BUCKET: manysize
@@ -22,12 +25,38 @@ services:
     develop:
       watch:
         - { action: rebuild, path: go.mod }
-        - { action: sync+restart, path: ., target: /src, ignore: [docs/, .git/, go.mod, go.sum] }
+        - { action: sync+restart, path: ., target: /src, ignore: [client/, docs/, example/, .git/, go.mod, go.sum] }
 
   test:
-    build: .
+    build: { context: ., target: dev }
     command: go test -race ./...
     environment: *s3
+    depends_on: [s3]
+    profiles: [test]
+
+  test-client:
+    image: node:24-alpine
+    # Se copia para no dejar node_modules en la carpeta.
+    command: sh -c "cp -r /client /tmp/client && cd /tmp/client && npm ci --silent && npm run check && npm run build && npm test"
+    environment:
+      MANYSIZE_URL: http://final:8080
+      MANYSIZE_API_KEY: clave-solo-para-desarrollo
+    volumes: [./client:/client:ro]
+    depends_on: { final: { condition: service_healthy } }
+    profiles: [test]
+
+  # La imagen que se usa en los proyectos, tan cerrada como en un servidor.
+  final:
+    build: .
+    environment:
+      <<: *s3
+      S3_BUCKET: manysize
+      API_KEY: clave-solo-para-desarrollo
+      PUBLIC_URL: http://final:8080
+    volumes: [./dev/config.json:/etc/manysize/config.json:ro]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on: [s3]
     profiles: [test]
 

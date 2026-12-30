@@ -1,0 +1,41 @@
+# Manysize con su propio almacenamiento, listo para arrancar.
+#
+#   1. cp .env.example .env   y rellena las claves
+#   2. docker compose up -d
+#
+# Para tu proyecto, copia estos servicios a tu compose.yml.
+
+services:
+  manysize:
+    image: ghcr.io/jrav-dev/manysize:1
+    # La imagen aún no está publicada: hasta entonces se construye desde aquí.
+    # Al copiarlo a tu proyecto cuando lo esté, quita estas dos líneas.
+    build: ..
+    pull_policy: build
+    restart: unless-stopped
+    environment:
+      API_KEY: ${MANYSIZE_API_KEY:?falta en .env}
+      PUBLIC_URL: ${MANYSIZE_PUBLIC_URL:-http://localhost:8080}
+      S3_ENDPOINT: http://s3:7070
+      S3_BUCKET: images
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?falta en .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?falta en .env}
+    volumes:
+      - ./manysize.json:/etc/manysize/config.json:ro
+    # Solo en este equipo. En un servidor, pon delante un proxy con HTTPS.
+    ports: ["127.0.0.1:${MANYSIZE_PORT:-8080}:8080"]
+    depends_on: [s3]
+
+  # Las imágenes, en un volumen de este equipo. Si usas un S3 contratado
+  # (Cloudflare R2, AWS…), quita este servicio y cambia las variables S3_*.
+  s3:
+    image: versity/versitygw:v1.12.0
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c", "mkdir -p /data/images && exec versitygw --port :7070 posix /data"]
+    environment:
+      ROOT_ACCESS_KEY: ${S3_ACCESS_KEY:?falta en .env}
+      ROOT_SECRET_KEY: ${S3_SECRET_KEY:?falta en .env}
+    volumes: [images:/data]
+
+volumes:
+  images:
