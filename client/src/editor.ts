@@ -1,5 +1,5 @@
 import {
-  clamp, cropped, cut, fit, focusIn, fromEdit, inside, output, place, straighten, toEdit, turn, untouched, withCrop, withFocus,
+  clamp, cropped, cut, focusIn, fromEdit, inside, largest, move, output, place, resize, toEdit, turn, turned, untouched, withCrop, withFocus,
   type Box, type Point, type Size, type State,
 } from "./geometry.ts";
 import type { Edit } from "./index.ts";
@@ -296,7 +296,8 @@ export class ManysizeEditor extends Base {
     if (!image) return;
 
     const state = this.#state;
-    const area = straighten(image, state);
+    // Se enseña entera: al girar se ve lo que queda fuera del marco.
+    const area = turned(image, state);
     const box = cropped(image, state, this.#aspect);
     const focus = focusIn(state, box);
     const whole = { ...area, x: 0, y: 0 };
@@ -333,7 +334,7 @@ export class ManysizeEditor extends Base {
     // Mientras se escribe no se toca: «-» o «2.» todavía no son un número.
     if (this.shadowRoot!.activeElement !== number) number.value = String(Number(state.angle.toFixed(1)));
     this.#$(".zoom").hidden = !zoom;
-    this.#$<HTMLInputElement>(".zoom input").value = String(fit(box.width / box.height, area).width / box.width);
+    this.#$<HTMLInputElement>(".zoom input").value = String(largest(image, state, box.width / box.height).width / box.width);
     const keeps = this.#$(".keeps");
     keeps.hidden = !crop && !zoom;
     keeps.textContent = this.labels.keeps(Math.round(box.width), Math.round(box.height));
@@ -422,8 +423,8 @@ export class ManysizeEditor extends Base {
     });
     const zoom = this.#$<HTMLInputElement>(".zoom input");
     zoom.addEventListener("input", () => {
-      const { box, area } = this.#now();
-      const { width, height } = fit(box.width / box.height, area);
+      const { box } = this.#now();
+      const { width, height } = largest(this.#image!, this.#state, box.width / box.height);
       this.#crop({ ...box, width: width / Number(zoom.value), height: height / Number(zoom.value) });
     });
 
@@ -433,11 +434,11 @@ export class ManysizeEditor extends Base {
 
   #now() {
     const image = this.#image!;
-    return { area: straighten(image, this.#state), box: cropped(image, this.#state, this.#aspect) };
+    return { area: turned(image, this.#state), box: cropped(image, this.#state, this.#aspect) };
   }
 
   #crop(box: Box) {
-    this.#set(withCrop(this.#image!, this.#state, inside(box, this.#now().area)));
+    this.#set(withCrop(this.#image!, this.#state, inside(this.#image!, this.#state, box)));
   }
 
   #focus(at: Point) {
@@ -471,7 +472,7 @@ export class ManysizeEditor extends Base {
       const { box, focus, handle } = from;
       if (from.point) this.#focus({ x: focus.x + dx / box.width, y: focus.y + dy / box.height });
       else if (handle) this.#resize(box, handle, dx, dy);
-      else if (this.#$(".frame").classList.contains("moves")) this.#crop({ ...box, x: box.x + dx, y: box.y + dy });
+      else if (this.#$(".frame").classList.contains("moves")) this.#move(box, dx, dy);
     });
     view.addEventListener("pointerup", (event) => {
       const start = from;
@@ -486,21 +487,17 @@ export class ManysizeEditor extends Base {
     view.addEventListener("pointercancel", () => { from = null; });
   }
 
-  /** Mueve un lado o una esquina de box; lo de enfrente no se mueve. */
-  #resize(box: Box, [hx, hy]: [number, number], dx: number, dy: number) {
+  #move(box: Box, dx: number, dy: number) {
+    this.#crop(move(this.#image!, this.#state, box, dx, dy));
+  }
+
+  #resize(box: Box, handle: [number, number], dx: number, dy: number) {
     const { area } = this.#now();
     const aspect = this.#aspect;
-    // Hasta dónde puede crecer sin salirse de la foto.
-    const maxWidth = hx ? area.width / 2 - hx * (box.x - (hx * box.width) / 2) : box.width;
-    const maxHeight = hy ? area.height / 2 - hy * (box.y - (hy * box.height) / 2) : box.height;
-    let width = clamp(box.width + hx * dx, area.width * minCrop, maxWidth);
-    let height = clamp(box.height + hy * dy, area.height * minCrop, maxHeight);
-    if (aspect) {
-      const wanted = Math.max(box.width + hx * dx, (box.height + hy * dy) * aspect);
-      width = clamp(wanted, area.width * minCrop, Math.min(maxWidth, maxHeight * aspect));
-      height = width / aspect;
-    }
-    this.#crop({ width, height, x: box.x + (hx * (width - box.width)) / 2, y: box.y + (hy * (height - box.height)) / 2 });
+    const [w, h] = [box.width + handle[0] * dx, box.height + handle[1] * dy];
+    const width = Math.max(aspect ? Math.max(w, h * aspect) : w, area.width * minCrop);
+    const height = aspect ? width / aspect : Math.max(h, area.height * minCrop);
+    this.#crop(resize(this.#image!, this.#state, box, handle, { width, height }, aspect));
   }
 
   #keys() {
@@ -519,7 +516,7 @@ export class ManysizeEditor extends Base {
       event.preventDefault();
       const { box, area } = this.#now();
       const [dx, dy] = [by[0] * area.width * 0.01, by[1] * area.height * 0.01];
-      if (!event.shiftKey) return this.#crop({ ...box, x: box.x + dx, y: box.y + dy });
+      if (!event.shiftKey) return this.#move(box, dx, dy);
       if (!this.#has("crop")) return;
       const aspect = this.#aspect;
       const width = clamp(box.width + (aspect ? dx + dy * aspect : dx), area.width * minCrop, area.width);

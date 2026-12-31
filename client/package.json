@@ -1,6 +1,6 @@
 {
   "name": "manysize",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Cliente y editor de imágenes de Manysize: una imagen, todos sus tamaños.",
   "keywords": ["manysize", "image", "resize", "crop", "image-editor", "web-component", "upload", "thumbnails"],
   "homepage": "https://manysize.vercel.app/docs/guias/en-tu-codigo/",

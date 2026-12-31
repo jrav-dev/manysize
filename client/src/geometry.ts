@@ -59,27 +59,96 @@ export function fit(ratio: number, { width, height }: Size): Size {
   return width / height > ratio ? { width: height * ratio, height } : { width, height: width / ratio };
 }
 
-/** Mete box en area: primero la encoge, si no cabe, y después la mueve. */
-export function inside(box: Box, area: Size): Box {
-  const scale = Math.min(1, area.width / box.width, area.height / box.height);
-  const [width, height] = [box.width * scale, box.height * scale];
-  const [x, y] = [(area.width - width) / 2, (area.height - height) / 2];
-  return { width, height, x: clamp(box.x, -x, x), y: clamp(box.y, -y, y) };
+/** Lo que ocupa la foto entera ya girada, con las esquinas vacías. */
+export const turned = (image: Size, state: State): Size => bounds(image, degrees(state));
+
+/** Lo más grande con esa proporción que cabe en la foto girada, sin esquinas vacías. */
+export function largest(image: Size, state: State, ratio: number): Size {
+  const needs = bounds({ width: ratio, height: 1 }, degrees(state));
+  const height = Math.min(image.width / needs.width, image.height / needs.height);
+  return { width: height * ratio, height };
+}
+
+/**
+ * Mete box en la foto girada, sin esquinas vacías: primero la encoge, si no
+ * cabe, y después la mueve lo justo. Sobre la foto sin girar, el sitio donde
+ * puede estar su centro es un rectángulo.
+ */
+export function inside(image: Size, state: State, box: Box): Box {
+  const needs = bounds(box, degrees(state));
+  const scale = Math.min(1, image.width / needs.width, image.height / needs.height);
+  const [x, y] = [(image.width - needs.width * scale) / 2, (image.height - needs.height * scale) / 2];
+  const center = spin(box, -degrees(state));
+  return {
+    ...spin({ x: clamp(center.x, -x, x), y: clamp(center.y, -y, y) }, degrees(state)),
+    width: box.width * scale, height: box.height * scale,
+  };
+}
+
+function fits(image: Size, state: State, box: Box): boolean {
+  const needs = bounds(box, degrees(state));
+  const { x, y } = spin(box, -degrees(state));
+  return Math.abs(x) * 2 + needs.width <= image.width + 1e-3 && Math.abs(y) * 2 + needs.height <= image.height + 1e-3;
+}
+
+/**
+ * Mueve box. Al girar, lo más grande que cabe no tiene hacia dónde moverse:
+ * entonces se encoge según se aparta, hasta la mitad.
+ */
+export function move(image: Size, state: State, box: Box, dx: number, dy: number): Box {
+  const target = { ...box, x: box.x + dx, y: box.y + dy };
+  const needs = bounds(box, degrees(state));
+  const room = Math.max(1 - needs.width / image.width, 1 - needs.height / image.height);
+  if (!state.angle || room > 0.02) return inside(image, state, target);
+  const { x, y } = spin(target, -degrees(state));
+  const scale = clamp(Math.min((image.width - 2 * Math.abs(x)) / needs.width, (image.height - 2 * Math.abs(y)) / needs.height), 0.5, 1);
+  return inside(image, state, { ...target, width: box.width * scale, height: box.height * scale });
+}
+
+/**
+ * Mueve un lado o una esquina de box, sin mover lo de enfrente, hasta width y
+ * height o hasta donde llegue la foto.
+ */
+export function resize(image: Size, state: State, box: Box, [hx, hy]: [number, number], to: Size, aspect?: number): Box {
+  const at = ({ width, height }: Size): Box =>
+    ({ width, height, x: box.x + (hx * (width - box.width)) / 2, y: box.y + (hy * (height - box.height)) / 2 });
+  // De from a to, lo más lejos que se pueda.
+  const reach = (from: Size, to: Size): Size => {
+    if (fits(image, state, at(to))) return to;
+    let [min, max, size] = [0, 1, from];
+    for (let step = 0; step < 24; step++) {
+      const half = (min + max) / 2;
+      const next = { width: from.width + (to.width - from.width) * half, height: from.height + (to.height - from.height) * half };
+      if (fits(image, state, at(next))) [min, size] = [half, next];
+      else max = half;
+    }
+    return size;
+  };
+  let size = reach(box, to);
+  if (!aspect) {
+    // Si un lado ya no da más de sí, el otro puede seguir.
+    size = reach(size, { width: to.width, height: size.height });
+    size = reach(size, { width: size.width, height: to.height });
+  }
+  return at(size);
 }
 
 /** Lo que se queda de la foto ya girada. Con aspect, siempre en esa proporción. */
 export function cropped(image: Size, state: State, aspect?: number): Box {
-  const area = straighten(image, state);
-  if (!state.crop) return { ...(aspect ? fit(aspect, area) : area), x: 0, y: 0 };
+  if (!state.crop) return { ...(aspect ? largest(image, state, aspect) : straighten(image, state)), x: 0, y: 0 };
   const size = aspect && Math.abs(state.crop.width / state.crop.height / aspect - 1) > 1e-3 ? fit(aspect, state.crop) : state.crop;
-  return inside({ ...spin(state.crop, degrees(state)), width: size.width, height: size.height }, area);
+  return inside(image, state, { ...spin(state.crop, degrees(state)), width: size.width, height: size.height });
 }
 
-const covers = (box: Size, area: Size) => area.width - box.width < 0.5 && area.height - box.height < 0.5;
+/** Es lo que Manysize deja si no se le manda ningún recorte. */
+function whole(image: Size, state: State, box: Box): boolean {
+  const area = straighten(image, state);
+  return Math.abs(area.width - box.width) < 0.5 && Math.abs(area.height - box.height) < 0.5 && Math.hypot(box.x, box.y) < 0.5;
+}
 
 /** Cambia el recorte. box va sobre la foto ya girada. */
 export function withCrop(image: Size, state: State, box: Box): State {
-  if (covers(box, straighten(image, state))) return { ...state, crop: null };
+  if (whole(image, state, box)) return { ...state, crop: null };
   return { ...state, crop: { ...spin(box, -degrees(state)), width: box.width, height: box.height } };
 }
 
@@ -111,7 +180,7 @@ export function toEdit(image: Size, state: State, aspect?: number): Edit {
   const by = degrees(state) > 180 ? degrees(state) - 360 : degrees(state);
   if (by) edit.rotate = round(by, 2);
   const box = cropped(image, state, aspect);
-  if (!covers(box, straighten(image, state))) {
+  if (!whole(image, state, box)) {
     const full = bounds(image, by);
     const [width, height] = [round(box.width / full.width, 5), round(box.height / full.height, 5)];
     edit.crop = {
@@ -133,12 +202,12 @@ export function fromEdit(image: Size, { rotate = 0, crop, focus }: Edit): State 
   let state: State = { ...untouched, turns: ((quarters % 4) + 4) % 4, angle: rotate - quarters * 90 };
   if (crop) {
     const full = bounds(image, rotate);
-    state = withCrop(image, state, inside({
+    state = withCrop(image, state, inside(image, state, {
       x: (crop.x + crop.width / 2 - 0.5) * full.width,
       y: (crop.y + crop.height / 2 - 0.5) * full.height,
       width: crop.width * full.width,
       height: crop.height * full.height,
-    }, straighten(image, state)));
+    }));
   }
   return focus ? withFocus(state, cropped(image, state), focus) : state;
 }

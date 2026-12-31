@@ -74,6 +74,8 @@ En un formulario, ponle `name`. Con `name="foto"` se envían `foto`, con el arch
 | `zoom` | Acercar |
 | `focus` | Señalar lo importante, para los [tamaños con recorte](/docs/guias/elegir-tamanos/#recortar-a-una-proporción) |
 
+Al girar, la foto se ve entera y el recorte se puede mover y estirar por toda ella, sin dejar esquinas vacías.
+
 Con `aspect` el recorte tiene siempre la misma proporción. Para un avatar:
 
 ```html
