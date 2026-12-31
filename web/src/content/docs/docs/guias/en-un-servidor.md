@@ -66,7 +66,20 @@ docker compose pull manysize
 docker compose up -d manysize
 ```
 
-Si prefieres decidir tú cuándo cambia, pon la versión exacta: `ghcr.io/jrav-dev/manysize:1.0.1`.
+Si prefieres decidir tú cuándo cambia, pon la versión exacta: `ghcr.io/jrav-dev/manysize:1.1.1`.
+
+## En solo lectura
+
+Manysize no guarda nada en el contenedor, así que puedes cerrarlo del todo en tu `compose.yml`:
+
+```yaml
+manysize:
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+```
+
+En las versiones 1.0 y 1.1.0 hace falta además `tmpfs: [/tmp]`. Sin él, rechazan como dañadas las imágenes con perfil de color.
 
 ## Caché
 

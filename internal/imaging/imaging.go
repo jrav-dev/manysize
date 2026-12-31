@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"io/fs"
 	"strings"
 
 	"github.com/davidbyttow/govips/v2/vips"
@@ -169,7 +170,9 @@ func load(data []byte, width, height int, allFrames bool) (*vips.ImageRef, error
 	// Sin esto, al quitar el perfil de color cambiarían los colores de las
 	// fotos en P3 o CMYK.
 	if img.HasICCProfile() {
-		err = img.TransformICCProfile(vips.SRGBIEC6196621ICCProfilePath)
+		// El que trae libvips. Los de govips son ficheros que escribe en /tmp, y
+		// fallaría en un contenedor de solo lectura.
+		err = img.TransformICCProfileWithFallback("srgb", "srgb")
 	}
 	if err == nil && img.Interpretation() != vips.InterpretationSRGB {
 		err = img.ToColorSpace(vips.InterpretationSRGB)
@@ -181,7 +184,13 @@ func load(data []byte, width, height int, allFrames bool) (*vips.ImageRef, error
 	return img, nil
 }
 
-func corrupt(err error) error { return fmt.Errorf("%w: %s", ErrCorrupt, firstLine(err)) }
+func corrupt(err error) error {
+	// No es culpa de la imagen: el servidor no puede leer o escribir un fichero.
+	if _, ok := errors.AsType[*fs.PathError](err); ok {
+		return err
+	}
+	return fmt.Errorf("%w: %s", ErrCorrupt, firstLine(err))
+}
 
 // firstLine quita la traza que govips añade a sus errores.
 func firstLine(err error) string {

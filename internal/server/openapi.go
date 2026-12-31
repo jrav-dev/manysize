@@ -43,6 +43,7 @@ func openAPI(cfg *config.Images, publicURL string) object {
 	image := jsonBody("La imagen y sus tamaños.", ref("Image"))
 	notFound := errorBody("No existe. `not_found`")
 	unauthorized := errorBody("Falta la clave o no es correcta. `unauthorized`")
+	internalError := errorBody("Fallo de Manysize, no de la imagen. `internal_error`")
 	storageFailed := errorBody("Fallo del almacenamiento. `storage_error`")
 
 	served := object{}
@@ -54,7 +55,7 @@ func openAPI(cfg *config.Images, publicURL string) object {
 		"openapi": "3.0.3",
 		"info": object{
 			"title":       "Manysize",
-			"version":     "1.1.0",
+			"version":     "1.1.1",
 			"description": "Una imagen, todos sus tamaños.",
 		},
 		"servers": []object{{"url": publicURL}},
@@ -80,6 +81,7 @@ func openAPI(cfg *config.Images, publicURL string) object {
 					"413": errorBody("Pesa demasiado. `file_too_large`"),
 					"415": errorBody("No es una imagen admitida. `unsupported_format`"),
 					"422": errorBody("No se puede procesar. `corrupt_image`, `too_many_pixels`"),
+					"500": internalError,
 					"502": storageFailed,
 				},
 			}},
@@ -109,6 +111,7 @@ func openAPI(cfg *config.Images, publicURL string) object {
 					"409": errorBody("No se guardó su original: hay que volver a subirla. `no_original`"),
 					"415": errorBody("El original ya no es de un formato admitido. `unsupported_format`"),
 					"422": errorBody("No se puede procesar. `corrupt_image`, `too_many_pixels`"),
+					"500": internalError,
 					"502": storageFailed,
 				},
 			}},

@@ -452,3 +452,10 @@ func TestAnimatedUpload(t *testing.T) {
 		t.Errorf("se sirve %+v, %v", info, err)
 	}
 }
+
+func TestServerFaultIsNotTheImage(t *testing.T) {
+	w := httptest.NewRecorder()
+	s := &server{log: slog.New(slog.DiscardHandler)}
+	s.imageError(w, httptest.NewRequest("POST", "/images/a", nil), errors.New("disco lleno"))
+	wantError(t, w, 500, "internal_error")
+}

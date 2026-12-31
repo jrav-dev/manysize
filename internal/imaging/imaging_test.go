@@ -19,6 +19,10 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	// Como en un contenedor de solo lectura: no hay dónde dejar ficheros.
+	if err := os.Setenv("TMPDIR", "/no-existe"); err != nil {
+		panic(err)
+	}
 	if err := Startup(); err != nil {
 		panic(err)
 	}
@@ -148,7 +152,7 @@ func TestColorProfileIsConverted(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer img.Close()
-	if err := img.TransformICCProfile("p3"); err != nil {
+	if err := img.TransformICCProfileWithFallback("p3", "srgb"); err != nil {
 		t.Fatal(err)
 	}
 	p3, _, err := img.ExportPng(&vips.PngExportParams{Keep: vips.ForeignKeepIcc})
@@ -181,6 +185,13 @@ func TestRejects(t *testing.T) {
 		if !errors.Is(tt.got, tt.want) {
 			t.Errorf("%s: error = %v, se esperaba %v", name, tt.got, tt.want)
 		}
+	}
+}
+
+func TestServerFaultIsNotCorruptImage(t *testing.T) {
+	_, err := os.MkdirTemp("", "x")
+	if err == nil || errors.Is(corrupt(err), ErrCorrupt) {
+		t.Errorf("error = %v", corrupt(err))
 	}
 }
 

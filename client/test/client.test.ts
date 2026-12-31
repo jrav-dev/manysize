@@ -44,6 +44,17 @@ test("subir, ver, regenerar y borrar", async () => {
   await assert.rejects(manysize.regenerate("avatar", image.id), fails(404, "not_found"));
 });
 
+// La imagen final va en solo lectura: convertir el color no puede escribir en /tmp.
+test("con perfil de color (Display P3)", async () => {
+  const p3 = new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAABP2lDQ1BpY2MAABiVY2BgfJCTnFvMosDAkJtXUhTk7qQQERmlwP6IgZlBhIGTgY9BNjG5uMA32C2EAQiKE8uLk0uKchhQwLdrDIwg+rJuRmJeStOjFUXdXfbfVe12Tnqncm0dA37AlZJanAyk/wCxSnJBUQkDAyPQNQxK5SUFILYLkC2SnJGYAmRHANk6RUAHAtktIPF0CHsGiJ0EYa8BsYtCgpyB7ANAtkI6EjsJiZ2bU5oMdQPI9TypeaHBQJoDiGUYihkCGIwZnHGoYQOrcQZCAwYGUHihh0NxmrERRBePEwMD673//z+rMjCwT2Zg+Dvh///fC////+fHwMA8i4HhgAhCf/N9Bgbb/SAWQswLyN9oDgymrQgxDQsGBkEuBoYTFQWJRYlgIWYgZkrLZGD4tJyBgTeSgUH4AlBPNAB5X15BOn7X+wAAALRlWElmSUkqAAgAAAAGABIBAwABAAAAAQAAABoBBQABAAAAVgAAABsBBQABAAAAXgAAACgBAwABAAAAAgAAABMCAwABAAAAAQAAAGmHBAABAAAAZgAAAAAAAAA4YwAA6AMAADhjAADoAwAABgAAkAcABAAAADAyMTABkQcABAAAAAECAwAAoAcABAAAADAxMDABoAMAAQAAAP//AAACoAQAAQAAAAIAAAADoAQAAQAAAAIAAAAAAAAACGcABQAAAAlwSFlzAAAD6AAAA+gBtXtSawAAABBJREFUCJlj2GFvCUQMEAoAI0oEwd81CBQAAAAASUVORK5CYII=", "base64"));
+  const image = await manysize.upload("avatar", p3);
+  const color = parseInt(image.colors.dominant!.slice(1), 16);
+  for (const [got, want] of [[color >> 16, 200], [(color >> 8) & 255, 50], [color & 255, 50]] as const) {
+    assert.ok(Math.abs(got - want) <= 4, image.colors.dominant!);
+  }
+  await manysize.delete("avatar", image.id);
+});
+
 test("girar, recortar y centrar", async () => {
   const image = await manysize.upload("banner", pixel, { edit: { rotate: 90, focus: { x: 0.5, y: 0.2 } } });
   const same = await manysize.regenerate("banner", image.id);

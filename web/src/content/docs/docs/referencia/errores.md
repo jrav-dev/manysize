@@ -27,6 +27,7 @@ Todos tienen la misma forma. El `code` no cambia: úsalo en tu programa. El `mes
 | `unsupported_format` | 415 | No es JPEG, PNG, WebP, GIF ni AVIF |
 | `corrupt_image` | 422 | La imagen está dañada o incompleta |
 | `too_many_pixels` | 422 | Tiene más píxeles que `maxMegapixels` |
+| `internal_error` | 500 | Ha fallado Manysize, no la imagen. El motivo sale en los registros |
 | `storage_error` | 502 | El almacenamiento no responde. Se puede volver a intentar; el motivo sale en los registros |
 
 Si una subida falla, no queda nada a medias. Si falla una regeneración, la imagen se sigue viendo y se puede repetir.

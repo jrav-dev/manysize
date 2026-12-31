@@ -585,9 +585,12 @@ func (s *server) imageError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, imaging.ErrTooManyPixels):
 		writeError(w, http.StatusUnprocessableEntity, "too_many_pixels",
 			"La imagen tiene más de "+strconv.Itoa(s.cfg.MaxMegapixels)+" megapíxeles.")
-	default:
+	case errors.Is(err, imaging.ErrCorrupt):
 		s.log.Warn("imagen rechazada", "path", r.URL.Path, "error", err)
 		writeError(w, http.StatusUnprocessableEntity, "corrupt_image", "La imagen está dañada o incompleta.")
+	default:
+		s.log.Error("no se ha podido procesar la imagen", "path", r.URL.Path, "error", err)
+		writeError(w, http.StatusInternalServerError, "internal_error", "Manysize no ha podido procesar la imagen. No es por la imagen: el motivo está en los registros.")
 	}
 }
 
